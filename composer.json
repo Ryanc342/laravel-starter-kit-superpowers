@@ -70,7 +70,7 @@
             "npm run check",
             "npm run types:check",
             "npm run test",
-            "@php artisan test --compact"
+            "@php artisan test --compact --parallel"
         ],
         "check:browser": [
             "Composer\\Config::disableProcessTimeout",

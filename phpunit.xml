@@ -4,6 +4,12 @@
          bootstrap="tests/bootstrap.php"
          colors="true"
          defaultTestSuite="Unit,Feature"
+         enforceTimeLimit="true"
+         failOnRisky="true"
+         defaultTimeLimit="120"
+         timeoutForSmallTests="120"
+         timeoutForMediumTests="120"
+         timeoutForLargeTests="120"
 >
     <testsuites>
         <testsuite name="Unit">

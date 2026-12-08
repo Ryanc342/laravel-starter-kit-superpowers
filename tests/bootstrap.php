@@ -9,6 +9,9 @@
 | application's database name with a "_test" suffix. RefreshDatabase wipes
 | that database, so it is never the one you develop against. It is created
 | here when it does not exist yet, so a fresh clone needs no extra step.
+| A process the run starts, such as a parallel worker, takes the name from
+| TEST_DATABASE_LOCK (see below), never from DB_DATABASE, so it cannot land
+| on the development database.
 |
 */
 
@@ -26,7 +29,9 @@ $env = static function (string $key, string $default) use ($dotenv): string {
     return $value !== false && $value !== '' ? $value : ($dotenv[$key] ?? $default);
 };
 
-$database = $env('DB_DATABASE', 'laravel').'_test';
+$database = getenv('TEST_DATABASE_LOCK') === false
+    ? $env('DB_DATABASE', 'laravel').'_test'
+    : (string) getenv('TEST_DATABASE_LOCK');
 
 putenv("DB_DATABASE={$database}");
 $_ENV['DB_DATABASE'] = $_SERVER['DB_DATABASE'] = $database;

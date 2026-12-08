@@ -17,6 +17,7 @@ jobs:
   check:
     name: composer check
     runs-on: ubuntu-latest
+    timeout-minutes: 120
 
     services:
       mysql:
@@ -30,6 +31,7 @@ jobs:
           --health-interval=5s
           --health-timeout=5s
           --health-retries=20
+          --tmpfs /var/lib/mysql
 
     steps:
       - name: Checkout code
@@ -58,6 +60,13 @@ jobs:
 
       - name: Setup Application
         run: composer setup
+
+      - name: Stop table lock waits after two minutes
+        # PHPUnit's time limit cannot stop a test blocked inside a MySQL call,
+        # and MySQL waits for a table lock for a year by default. A test that
+        # waits two minutes gets an error instead. Only new connections take
+        # the value, so this runs right before the tests.
+        run: mysql -h 127.0.0.1 -u root -e "SET GLOBAL lock_wait_timeout = 120; SELECT @@GLOBAL.lock_wait_timeout;"
 
       - name: Run every check
         run: composer check
@@ -89,6 +98,7 @@ jobs:
           --health-interval=5s
           --health-timeout=5s
           --health-retries=20
+          --tmpfs /var/lib/mysql
 
     steps:
       - name: Checkout code
@@ -117,6 +127,13 @@ jobs:
 
       - name: Setup Application
         run: composer setup
+
+      - name: Stop table lock waits after two minutes
+        # PHPUnit's time limit cannot stop a test blocked inside a MySQL call,
+        # and MySQL waits for a table lock for a year by default. A test that
+        # waits two minutes gets an error instead. Only new connections take
+        # the value, so this runs right before the tests.
+        run: mysql -h 127.0.0.1 -u root -e "SET GLOBAL lock_wait_timeout = 120; SELECT @@GLOBAL.lock_wait_timeout;"
 
       - name: Install Chromium for Playwright
         run: npx playwright install --with-deps chromium

@@ -2,7 +2,7 @@
 
 ## Definition of Done
 
-- A task is finished only when `composer check` passes. It runs Pint, PHPStan, Oxfmt + Oxlint, tsc, Vitest and Pest, and stops at the first failure.
+- A task is finished only when `composer check` passes. It runs Pint, PHPStan, Oxfmt + Oxlint, tsc, Vitest and Pest, and stops at the first failure. Pest runs in parallel in `composer check`, one process per core. `composer check:browser` runs the browser tests one at a time: each keeps a browser and the app busy, so on CI's two cores parallel browser tests were slower.
 - Run `composer fix` to apply the fixes Pint, Oxfmt and Oxlint can make on their own, then run `composer check` again.
 - After changing a page, a form or anything a user clicks through, also run `composer check:browser`. It builds the frontend, with no SSR bundle, and runs the browser tests in `tests/Browser`.
 - While working, run the narrowest tests that cover the change (`php artisan test --compact --filter=...`, `npm run test -- <file>`). `composer check` is the final gate.
@@ -53,6 +53,8 @@
     - `tests/Browser/BrowserActionTimeoutTest.php`
     - `tests/Feature/SweptPagesTest.php`
     - `tests/Feature/TestDatabaseTest.php`
+    - `tests/Feature/TestTimeLimitTest.php`
+    - `tests/Unit/TestRunProbesTest.php`
     - `tests/Feature/ViteIsolationTest.php`
     - `tests/Unit/ArchTest.php`
     - `tests/Unit/AgentGuidanceTest.php`
@@ -116,6 +118,8 @@ Syncing with the template or upstream: use the `template-sync` skill.
 - Never stop processes by name: no `pkill -f`, no `killall`, no `kill $(pgrep ...)`. They also hit the test runs of other projects.
 - Stop a stuck test run only by the process group of the command you started: `kill -- -<pgid>`, with the group from `ps -o pgid= -p <pid>`, and only when it differs from your own shell's group, `ps -o pgid= -p $$`. That stops Pest with it. Killing only the PID of `composer` or `php artisan test` leaves Pest running to the end of the suite, still holding the test database.
 - One test run uses a test database at a time. `tests/bootstrap.php` takes a MySQL lock on it, and a second run waits `TEST_DATABASE_LOCK_WAIT` seconds (600 by default) for the lock before it gives up. `TEST_DATABASE_LOCK_WAIT=0` makes it give up at once.
+- In a parallel run each process uses its own copy of the test database: the test database's name with `_test_<n>` added, such as `laravel_test_test_1`. Anything else tests share, such as another database, a folder or a configured path, must be per process too: name it with `ParallelTesting::token()`.
+- A test that runs past 120 seconds fails (`phpunit.xml`). That limit cannot stop a test blocked inside a MySQL call, so on CI a wait for a table lock ends after 120 seconds with an error.
 - Put your project's own Pest helper functions, custom expectations and classes in `tests/Support/*.php`. `tests/Pest.php` loads every file there. Keep `pest()` and `uses()` configuration in `tests/Pest.php`, with the rest of the suite's setup. Do not edit `tests/Pest.php` for helpers: the template's setup is in that file too, and changes to it conflict at template syncs.
 - The template's own helpers are in `tests/Support/Template/`, which belongs to the template. They load after yours, and each is declared only when no function of its name exists yet, so a function of yours with the same name, in `tests/Pest.php` or `tests/Support`, replaces the template's.
 - The page sweep (`tests/Browser/PageSweepTest.php`) opens the pages `projectSweptPages()` and `projectSweptGuestPages()` return, on a desktop and a phone: the first list signed in as a verified user, the second as a guest. A page fails when it answers with a status of 400 or more, does not mount the app, ends on another path, raises a JavaScript error or writes anything to the console.
