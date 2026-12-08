@@ -131,7 +131,14 @@ Syncing with the template or upstream: use the `template-sync` skill.
 
 ## Architecture Rules
 
-`tests/Unit/ArchTest.php` runs Pest's `php`, `security` and `laravel` presets over `app/`, `database/factories/` and `database/seeders/`; its failure message names the rule.
+- `tests/Unit/ArchTest.php` is the only architecture test, in `tests/` and in every module's `tests/`. Its failure message names the rule and the fix.
+- It runs Pest's `php`, `security` and `laravel` presets over every namespace Composer autoloads outside `vendor/` and the root `tests/`: `app/`, `database/factories/`, `database/seeders/` and every module's code.
+- A module lives in `app-modules/<module>/` and is installed as a Composer path repository. Its `composer.json` maps `Modules\<Module>\` to `src/`, `Modules\<Module>\Tests\` to `tests/`, `Modules\<Module>\Database\Factories\` to `database/factories/` and `Modules\<Module>\Database\Seeders\` to `database/seeders/`. A module in `app-modules/` that Composer has not installed, or has installed as a copy rather than a symlink, fails the test: no rule would see its code.
+- With modules, three more rules hold. Without `app-modules/` they are skipped.
+    - A module follows the Laravel conventions the `laravel` preset checks in `app/`: models in `Models`, controllers in `Http\Controllers` ending in `Controller`, and so on.
+    - The core uses nothing in a module, not even its `Contracts` or `Events`. It knows modules only through the manifest or registry they register.
+    - A module uses another module only through its public namespaces: `Modules\<Module>\Contracts\` (interfaces and data other modules may call or pass) and `Modules\<Module>\Events\` (domain events other modules may listen to). Everything else in a module, such as its `Models`, `Actions` and `Http`, is its own. There are no exceptions, bridge modules included.
+- Module test files have no namespace, like the root `tests/`, so no architecture rule checks them.
 
 ## CI
 

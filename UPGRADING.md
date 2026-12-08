@@ -2,6 +2,13 @@
 
 What to do in a project started from laravel-superpowers after it merges a template version. There is one section per version (`sp-vX.Y.Z` tag), newest first. Do what every section newer than the version you were on lists, oldest first. The `template-sync` skill (`.ai/skills/template-sync/`) has the steps for the merge itself. Sections before sp-v3.1.0 are in git history (`git show sp-v4.1.1:UPGRADING.md`).
 
+## sp-v5.1.0
+
+`tests/Unit/ArchTest.php` checks business modules in `app-modules/` (internachi/modular, `Modules\<Module>\`): a module must be installed by Composer as a symlink, follows the Laravel conventions the `laravel` preset checks in `app/`, is not used by the core (not even its `Contracts` or `Events`), and uses another module only through that module's `Contracts\` and `Events\`. `tests/Unit/ProjectRulesTest.php` also finds `arch()` tests in `app-modules/*/tests`. A project without `app-modules/` is not affected: the module rules are skipped.
+
+- Step 2 of the template sync takes the new `tests/Unit/ArchTest.php`, `tests/Unit/ProjectRulesTest.php` and `.ai/guidelines/project.md` ("Architecture Rules" describes the module layout and the rules). Then run `php artisan boost:update` and `composer check`.
+- A project with modules: fix what `composer check` reports. Its message names the rule, the classes or the file, and the fix. Move a class that breaks a Laravel convention to where Laravel expects it (an enum outside `Enums`, for example). Move what another module or the core needs from a module into that module's `Contracts` or `Events`. Remove any `arch()` test in a module's `tests/`.
+
 ## sp-v5.0.0
 
 The template drops Codex, rewrites the Stop hook, slims `quality-check`, moves the sync steps into a new skill and tightens the lint, static-analysis and dependency settings. It is a major version: `tests/Unit/ProjectRulesTest.php` now also checks `pint.json`, `phpstan.neon` and `boost.json`, so `composer check` fails until the project does the steps below.

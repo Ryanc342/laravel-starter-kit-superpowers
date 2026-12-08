@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Filesystem\Filesystem;
 use PHPUnit\Framework\Assert;
 use Symfony\Component\Process\Process;
 
@@ -264,32 +265,37 @@ test('has the template\'s hand fixes in app.css', function () {
 });
 
 /**
- * PHP files under a tests directory, by relative path, that call Pest's
- * architecture function. The template's Unit/ArchTest.php is the only
- * architecture test, and this file is left out because it names the call.
+ * PHP files, by path relative to $root, that call Pest's architecture
+ * function: under tests/ and under each module's own tests directory,
+ * which a project runs as well. The template's tests/Unit/ArchTest.php is
+ * the only architecture test, and tests/Unit/ProjectRulesTest.php is left
+ * out because it names the call.
  *
  * @return list<string>
  */
-function projectRulesArchTestFiles(string $testsDirectory): array
+function projectRulesArchTestFiles(string $root): array
 {
-    if (! is_dir($testsDirectory)) {
-        return [];
-    }
-
     $found = [];
-    $iterator = new RecursiveIteratorIterator(
-        new RecursiveDirectoryIterator($testsDirectory, FilesystemIterator::SKIP_DOTS),
-    );
 
-    foreach ($iterator as $file) {
-        $relative = substr($file->getPathname(), strlen($testsDirectory) + 1);
-
-        if ($file->getExtension() !== 'php' || in_array($relative, ['Unit/ArchTest.php', 'Unit/ProjectRulesTest.php'], true)) {
+    foreach (['tests', ...array_map(fn (string $directory): string => substr($directory, strlen($root) + 1), glob("$root/app-modules/*/tests", GLOB_ONLYDIR) ?: [])] as $testsDirectory) {
+        if (! is_dir("$root/$testsDirectory")) {
             continue;
         }
 
-        if (preg_match('/(^|[^A-Za-z0-9_$>])arch\(/m', (string) file_get_contents($file->getPathname())) === 1) {
-            $found[] = $relative;
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator("$root/$testsDirectory", FilesystemIterator::SKIP_DOTS),
+        );
+
+        foreach ($iterator as $file) {
+            $relative = substr($file->getPathname(), strlen($root) + 1);
+
+            if ($file->getExtension() !== 'php' || in_array($relative, ['tests/Unit/ArchTest.php', 'tests/Unit/ProjectRulesTest.php'], true)) {
+                continue;
+            }
+
+            if (preg_match('/(^|[^A-Za-z0-9_$>])arch\(/m', (string) file_get_contents($file->getPathname())) === 1) {
+                $found[] = $relative;
+            }
         }
     }
 
@@ -301,9 +307,35 @@ function projectRulesArchTestFiles(string $testsDirectory): array
 test('has no architecture tests of its own', function () {
     $root = dirname(__DIR__, 2);
 
-    $files = array_map(fn (string $file): string => "tests/$file", projectRulesArchTestFiles("$root/tests"));
+    $files = projectRulesArchTestFiles($root);
 
     Assert::assertSame([], $files, 'Remove '.implode(', ', $files).': tests/Unit/ArchTest.php is the only architecture test, and a project adds no arch() test of its own; raise the rule with the template.');
+});
+
+test('finds arch() tests in the project and its modules', function () {
+    $root = sys_get_temp_dir().'/project-rules-arch-'.bin2hex(random_bytes(4));
+    $files = [
+        'tests/Unit/ArchTest.php' => "<?php\narch()->preset()->php();\n",
+        'tests/Feature/LayersTest.php' => "<?php\narch()->expect('App')->not->toUse('Modules');\n",
+        'app-modules/crm/tests/Unit/BoundaryTest.php' => "<?php\narch()->expect('Modules')->toBeClasses();\n",
+        'app-modules/crm/tests/Unit/DealTest.php' => "<?php\ntest('closes a deal', fn () => expect(true)->toBeTrue());\n",
+        'app-modules/crm/tests/Unit/ArchTest.php' => "<?php\narch()->preset()->laravel();\n",
+    ];
+
+    foreach ($files as $path => $contents) {
+        is_dir(dirname("$root/$path")) || mkdir(dirname("$root/$path"), 0777, true);
+        file_put_contents("$root/$path", $contents);
+    }
+
+    try {
+        expect(projectRulesArchTestFiles($root))->toBe([
+            'app-modules/crm/tests/Unit/ArchTest.php',
+            'app-modules/crm/tests/Unit/BoundaryTest.php',
+            'tests/Feature/LayersTest.php',
+        ]);
+    } finally {
+        (new Filesystem)->deleteDirectory($root);
+    }
 });
 
 test('keeps pint.json as the template writes it', function () {
