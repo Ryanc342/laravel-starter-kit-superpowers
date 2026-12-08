@@ -1,0 +1,88 @@
+# Upgrading
+
+What to do in a project started from laravel-superpowers after it merges a template version. There is one section per version (`sp-vX.Y.Z` tag), newest first. Do what every section newer than the version you were on lists, oldest first. The `template-sync` skill (`.ai/skills/template-sync/`) has the steps for the merge itself. Sections before sp-v3.1.0 are in git history (`git show sp-v4.1.1:UPGRADING.md`).
+
+## sp-v5.0.0
+
+The template drops Codex, rewrites the Stop hook, slims `quality-check`, moves the sync steps into a new skill and tightens the lint, static-analysis and dependency settings. It is a major version: `tests/Unit/ProjectRulesTest.php` now also checks `pint.json`, `phpstan.neon` and `boost.json`, so `composer check` fails until the project does the steps below.
+
+- Codex is gone. Delete `.codex/`, `AGENTS.md` and `.agents/`. In `boost.json`, leave only `claude_code` in `agents`. `.claude/skills/shadcn` and `.claude/skills/web-design-guidelines` are real directories now: step 2 takes them and `skills-lock.json` whole, so do not reinstall them with `npx skills add`.
+- Step 2 of the template sync takes, among others, the new `.ai/hooks/check.sh`, `tests/js/ai-hooks/`, `.ai/guidelines/project.md`, `config/boost.php`, `skills-lock.json` and `tests/Unit/ProjectRulesTest.php`. In step 4, take the template's `hooks` block of `.claude/settings.json`: it now has `PostToolUse` (matcher `Edit|Write|MultiEdit|NotebookEdit`) and `Stop`, and no `SessionStart`. The old state files are not used any more and may be deleted: `claude-check-passed` in each worktree's git directory, and the `claude-check` directory in the repository's common git directory (`git rev-parse --git-common-dir`). Keep `claude-check-pass`, which the new hook writes.
+- `quality-check` is slimmer: its `scripts/` and old references are replaced by `references/checklist.md`. Delete the five tests `tests/Unit/QualityCheckDepsTest.php`, `QualityCheckHistoryTest.php`, `QualityCheckScopeTest.php`, `QualityCheckSkillTest.php` and `QualityCheckSnippetsTest.php`, and take `.ai/skills/quality-check/` and its link whole.
+- There is a new template skill, `template-sync`. The sync steps are no longer in `project.md`. Take `.ai/skills/template-sync/` and its link `.claude/skills/template-sync`, add `template-sync` to the skills in `boost.json`, and run `php artisan boost:update`. `ProjectRulesTest` lets `boost.json` list only Boost's own skills and the template's.
+- `pint.json`, `.npmrc`, `.editorconfig`, `.github/dependabot.yml` and `.ai/guidelines/deployments/core.blade.php` are template-owned now: take them whole. `pint.json` must be `{"preset":"laravel"}`; after taking it, run `composer fix`. `phpstan.neon` may not be loosened: level 7 or higher, or `max`, the template's `includes` and paths, and no `ignoreErrors`, `excludePaths` or baseline. Replace each `ignoreErrors` entry with an inline `@phpstan-ignore <identifier>` that says why.
+- `composer.json`: `php` is `^8.4` and `laravel/framework` is `^13.44.1`. `package.json`: `concurrently` and the two `@rollup` packages are removed, `@types/node` is `^24`, `vite-plus` is `1.9.0`, and `vite` is overridden with `npm:@voidzero-dev/vite-plus-core@8.4.0`. `tsconfig.json` has `"types": ["node"]`, `vite.config.ts` sets `lint.options.typeAware` (and no `typeCheck`), and `package.json` keeps `"types:check": "tsc --noEmit"`, which `composer.json`'s `check` runs after `npm run check`. In `vite.config.ts` also take the `fmt.overrides` YAML block and the removed ignore entries. Merge these by hand in step 4, and resolve the lock files by the `template-sync` skill's rules. YAML files are formatted with 2 spaces, so reindent `pnpm-workspace.yaml` if the project has one. CI installs Composer packages with `ramsey/composer-install`: take `.github/workflows/check.yml`'s change.
+- `project.md` has new rules: a rule overrides a skill, a new npm package is approved from `shadcn`'s `--dry-run`, the fonts in `vite.config.ts` follow the preset, a pull request's CI must pass before it merges into `develop`, and reviews compare against `develop`. A project that applied a preset: make the font loading in `vite.config.ts` the preset's fonts.
+- `tests/Browser/PageSweepTest.php` reads the browser log through the `pest-plugin-browser` 5.3 binding. Step 2 takes it whole. In `composer.json`, raise `pestphp/pest-plugin-browser` to `^5.3`, then run `composer update pestphp/pest-plugin-browser --no-scripts`.
+- `cn` comes from the `cn` package, which shadcn's components import: `resources/js/lib/utils.ts` is `export { cn } from 'cn';`, and `clsx` and `tailwind-merge` are gone from `package.json`. The rule that asked for approval to migrate is removed from `project.md`. A project that has not migrated: run `DO_NOT_TRACK=1 npx shadcn@latest migrate cn resources/js --yes` and `npm uninstall clsx tailwind-merge`. `cn` merges two classes differently from `tailwind-merge`: a later text size drops an earlier `leading-*` (`CardTitle` with `text-xl` loses its `leading-none`; the template's `auth-card-layout.tsx` now passes `text-xl leading-none`), and `sr-only` no longer drops an earlier padding. Check the project's own call sites for both.
+- shadcn's components import Radix from the single `radix-ui` package. The template ran `DO_NOT_TRACK=1 npx shadcn@latest migrate radix --yes`, which rewrote the imports in `resources/js/components/ui/`, and replaced the thirteen `@radix-ui/react-*` packages in `package.json` with `radix-ui` `^1.8.3`. A project that has not migrated: run the same command, then `npm uninstall` every `@radix-ui/react-*` package once `grep -rn "@radix-ui/" resources/js` finds nothing, and set `radix-ui` to `^1.8.3` (the command writes `latest`).
+- The template ships every component shadcn's registry has for its style, at the registry's current version, so agents use a component instead of writing a control by hand. It ran `yes n | DO_NOT_TRACK=1 npx shadcn@latest add --all --yes`, then `DO_NOT_TRACK=1 npx shadcn@latest add --all --overwrite --yes` to bring the starter kit's own components up to date, and left out `form` (React Hook Form; pages use Inertia's `<Form>` and `useForm`) and `native-select` (the browser draws its open list, unlike every other control; use `select`). New packages: `@base-ui/react`, `@shadcn/react`, `cmdk`, `date-fns`, `embla-carousel-react`, `next-themes`, `react-day-picker`, `react-resizable-panels`, `recharts` and `vaul`. A project that has not done this: run the same two commands, delete `resources/js/components/ui/form.tsx`, `resources/js/components/ui/native-select.tsx` (move any page that uses `NativeSelect` to `Select`) and the extra `resources/js/hooks/use-mobile.ts` they write, `git checkout resources/css/app.css` (the commands add a second `@theme` block), and take the template's `package.json` dependencies. A project that applied a preset runs `shadcn apply` with its preset again afterwards, then puts back the four hand fixes.
+- Toasts the server flashes show again, and follow the app's appearance setting. The starter kit called `useFlashToast()` inside `components/ui/sonner.tsx`; overwriting that file with shadcn's version dropped the call, and its `next-themes` theme ignores the app's setting. The template now renders `<AppToaster />` (`resources/js/components/app-toaster.tsx`) in `app.tsx` instead of `<Toaster />`: it calls `useFlashToast()` and passes the app's resolved appearance as `theme`. `tests/Browser/FlashToastTest.php` covers both. A project whose `sonner.tsx` came from the CLI: take `app-toaster.tsx` and the `app.tsx` change, and remove any `useFlashToast()` call it added elsewhere, or every toast shows twice.
+- Then run `php artisan boost:update`, `composer check` and `composer check:browser`.
+
+## sp-v4.1.1
+
+`tests/Feature/ViteIsolationTest.php` opens the home page (`route('home')`) instead of the sign-in page, so it passes in a project that has removed sign-in.
+
+- Step 2 of the template sync takes the new test. Then run `composer check`.
+
+## sp-v4.1.0
+
+There is a new template skill, `page-design`. Agents use it by themselves when they create a page, change how one is laid out or add something to one. It covers what the preset and shadcn leave open: what leads, what is left out, size, grouping, space and words. Pages that exist stay as they are until a task changes them.
+
+- Step 2 of the template sync takes the skill, its links and the new `.ai/guidelines/project.md`. Then run `php artisan boost:update`, `composer check` and `composer check:browser`.
+- Laravel before 13.44.1 has a high-severity vulnerability (CVE-2026-142610), and CI's dependency audit fails on it. The sync keeps the project's `composer.lock`, so run `composer update laravel/framework --no-scripts`, then `php artisan package:discover`.
+
+## sp-v4.0.1
+
+A `web-design-guidelines` finding whose fix would add anything to `resources/css/app.css` beyond the template's four hand fixes is now neither fixed nor reported, like one that would change the preset or `resources/js/components/ui/`. Examples are `color-scheme`, `touch-action`, `text-wrap: pretty`, a reduced-motion block, autofill and print styles.
+
+- Remove every such rule a project added to `app.css`, so that it holds only what the preset writes and the four hand fixes.
+- Step 2 of the template sync takes the new `.ai/guidelines/project.md`. Then run `php artisan boost:update`, `composer check` and `composer check:browser`.
+
+## sp-v4.0.0
+
+A project adds no rule or check of its own any more. Every rule and check comes from the template, and a problem that needs one is fixed in the template and synced down. Colours and style come only from the project's shadcn preset, the only additions to `resources/css/app.css` are the template's four hand fixes, and files in `resources/js/components/ui/` are never edited. "Project Rules" and "Definition of Done" in `.ai/guidelines/project.md` say it in full.
+
+It is a major version: the new test, `tests/Unit/ProjectRulesTest.php`, fails `composer check` in every project until the project is cleaned up as below.
+
+- Step 2 of the template sync now takes `.ai/guidelines/project.md`, `skills-lock.json`, `config/boost.php` and `tests/Unit/ProjectRulesTest.php` whole. The project's own sections of `project.md` and the skills it recorded in `skills-lock.json` are dropped on purpose.
+- Remove every rule and check of the project's own, for example: `.ai/guidelines` files other than `project.md` and `deployments/core.blade.php`, `.ai/rules/`, skills of its own in `.ai/skills` and their links in `.claude/skills` and `.agents/skills`, skills the project installed itself, the lint `plugins`, `jsPlugins`, `rules`, `overrides` and `categories` in `vite.config.ts`, Oxlint config files such as `.oxlintrc.json`, tests that check how code is written rather than what a feature does, and the project's own `arch()` tests, safety ones included, such as a tenant-isolation test like `tests/Unit/BackOfficeArchTest.php`: `tests/Unit/ArchTest.php` is the only architecture test. Examples from the audit: tests of contrast, button `type`, fonts, cursors, `theme-background`, and "rebuilt files". Dev dependencies only they used, such as `eslint-plugin-jsx-a11y`, go too, once the owner approves the package change.
+- In `app.css`, put every value the preset sets back to the preset's: re-apply the preset's theme, or compare with the commit that applied it. Remove colour tokens the preset does not define and nothing uses. Add the four hand fixes as the template's `app.css` writes them: the CJK fallback right after the first family of `--font-sans`, `font-variant-numeric: tabular-nums;` on `body`, the pointer cursor on buttons, and a single `@theme` block.
+- Put every file in `resources/js/components/ui/` back to what the CLI writes: read its `--diff`, then overwrite it. A page that relied on an edit moves to another shadcn component or does without.
+- Then run `php artisan boost:update`, `composer check` (the new test lists what is left) and `composer check:browser`.
+
+A project on sp-v3.3.0 does these steps during the template sync and has nothing else to do.
+
+## sp-v3.3.0
+
+There is a new template skill, `quality-check`. It checks the whole codebase against 34 fixed quality items and writes a dated report under `docs/quality-checks/`, for the owner and for the AI that fixes the problems. A developer triggers it by hand, by asking for a quality check of the whole codebase. An agent never runs it as part of a task, a review, a fix or a feature.
+
+Three steps of the template sync bring it in:
+
+- Step 2 takes its paths from the new "The template owns these paths" list: `.ai/skills/quality-check/`, its links `.claude/skills/quality-check` and `.agents/skills/quality-check`, and its five tests, `tests/Unit/QualityCheckHistoryTest.php`, `QualityCheckSkillTest.php`, `QualityCheckDepsTest.php`, `QualityCheckScopeTest.php` and `QualityCheckSnippetsTest.php`. Only `.ai/skills/quality-check/` is the template's, not the rest of `.ai/skills/`: a skill of the project's own there stays as it is.
+- `.ai/guidelines/project.md` is mixed, so steps 2 and 3 leave it as the merge left it. In step 4, take two hunks of the template's version by hand. The first is the new "Definition of Done" bullet that begins "When you fix problems from a quality-check report". The second is the new lines of "The template owns these paths": the five `tests/Unit/QualityCheck*Test.php` files, `.ai/skills/quality-check/`, `.agents/skills/quality-check` and `.claude/skills/quality-check`. The skill reads that list, and the list under "Mixed files hold", in the project's own `project.md` at run time. In a project, the skill leaves both lists' paths out of the check, as the template's configuration, apart from the dependencies `composer.json` and `package.json` declare. Until the list names `.ai/skills/quality-check/`, the skill stops and asks for this sync, because it would otherwise check the template's configuration and ask the project to change it.
+- Step 6, `php artisan boost:update`, installs the skill for both agents.
+
+`docs/quality-checks/` belongs to the project: its reports and its `dismissed.md` are the project's own, and the template sync never touches them.
+
+A project on sp-v3.2.0 does these steps during the template sync and has nothing else to do.
+
+## sp-v3.2.0
+
+Components from shadcn CLI 4.23 import `cn` from the `cn` package, while the starter kit's `resources/js/lib/utils.ts` builds `cn` from `clsx` and `tailwind-merge`. The project rules now tell agents to ask for approval to migrate when a component they add brings the `cn` package.
+
+- `.ai/guidelines/project.md` is mixed. In step 4 of the template sync, take the new "Definition of Done" bullet that begins "If a component the CLI adds brings the `cn` package" by hand. A project whose `lib/utils.ts` already re-exports `cn` from the package has nothing to migrate.
+
+A project on sp-v3.1.0 does this during the template sync and has nothing else to do.
+
+## sp-v3.1.0
+
+The project rules now tell agents when to use the two vendor skills: `shadcn` before writing or changing UI, and `web-design-guidelines` before a task that changed UI is reported done and in every review of a diff that changes UI. Until now, agents used them only when a plan or a prompt named them.
+
+Both steps belong to step 4 of the template sync, where the mixed files are merged by hand:
+
+- `.ai/guidelines/project.md` is mixed. In step 4 of the template sync, take the template's three "Definition of Done" bullets that begin "The template owns no UI code. Its only UI rules", "UI here means" and "Invoke the `web-design-guidelines` skill". They replace the old bullet "The template owns no UI code and no UI rules".
+- In the same step, if the project already tells agents to use these skills, in `.ai/guidelines/project.md`, a skill of its own or `.ai/rules`, remove what the new bullets now say. Edit the source file, never a copy that Boost generates in `CLAUDE.md`, `AGENTS.md`, `.claude/skills` or `.agents/skills`. Keep only what is the project's own, such as its preset or how its components are wired. If a whole rule file in `.ai/rules` goes, run `php artisan boost:index-rules`.
+
+Step 6 of the sync, `php artisan boost:update`, then regenerates the copies. A project on sp-v3.0.1 does both steps during the template sync and has nothing else to do.
