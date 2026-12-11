@@ -29,5 +29,26 @@
   },
   "enabledPlugins": {
     "superpowers@claude-plugins-official": true
+  },
+  "permissions": {
+    "deny": [
+      "mcp__claude-in-chrome__*",
+      "mcp__plugin_superpowers-chrome_chrome__*",
+      "Skill(superpowers-chrome:browsing)",
+      "Skill(superpowers-chrome:browsing *)",
+      "Agent(superpowers-chrome:browser-user)",
+      "Agent(browser-user)",
+      "Bash(chrome-ws *)",
+      "Bash(open -a *Chrome*)",
+      "Bash(open -a *Chromium*)",
+      "Bash(open http://*)",
+      "Bash(open https://*)",
+      "Bash(npx playwright open *)",
+      "Bash(npx playwright codegen *)",
+      "Bash(npx playwright show-report *)",
+      "Bash(npx playwright show-trace *)",
+      "Bash(* --headed*)",
+      "Bash(* --debug*)"
+    ]
   }
 }

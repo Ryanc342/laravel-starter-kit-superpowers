@@ -5,6 +5,7 @@ use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 use Pest\Browser\Api\On;
 use Pest\Browser\Api\PendingAwaitablePage;
 use Symfony\Component\HttpFoundation\Response;
@@ -123,6 +124,10 @@ function sweep(string $path, string $device): void
     $page->assertPathIs((string) parse_url($path, PHP_URL_PATH))
         ->assertNoJavaScriptErrors()
         ->assertNoConsoleLogs();
+
+    if ($device === 'desktop') {
+        pageScreenshots($page, 'sweep-'.(Str::slug(str_replace('/', ' ', (string) parse_url($path, PHP_URL_PATH))) ?: 'home'));
+    }
 }
 
 // A project may leave one list empty: Pest fails on an empty dataset, so an

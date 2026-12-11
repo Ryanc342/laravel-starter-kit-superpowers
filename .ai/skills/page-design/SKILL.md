@@ -7,6 +7,12 @@ description: Use when creating, redesigning, laying out or adding something to a
 
 A page is designed around what its visitor came for, then judged by looking at it. Colours, fonts, radius and components come from the project's preset and shadcn. Your material is everything else: what leads, what is left out, size, weight, grouping, alignment, space, words and pictures.
 
+## How to look at a page
+
+Screenshots come only from the browser tests, which run headless. `composer screenshots` builds the frontend, runs them with the switch on, and leaves `<name>-1440.png` and `<name>-390.png` in `tests/Browser/Screenshots/pages`. Add `-- --filter=<test>` to run one test. Each run clears the folder first. Open the images with Read. After a run of all tests, every page the sweep opens is there as `sweep-<path>` (`/` is `sweep-home`), such as `sweep-settings-profile-1440.png`.
+
+Never open a browser window: no Chrome tool, no `open`, no Playwright command line, no headed or debug mode.
+
 ## 1. Write the brief
 
 Write these five lines before any code, and keep them in your plan:
@@ -21,7 +27,7 @@ Then choose the kind. A **working page** gets a job done (lists, details, forms,
 
 ## 2a. Working page
 
-First take screenshots of the project's other pages of the same kind and ask the questions of section 3 about them.
+First run `composer screenshots`, look at the `sweep-<path>` images of the project's other pages of the same kind, and ask the questions of section 3 about them.
 
 - **One of them passes:** it is the model. Give your page the same structure, reusing its components: the same header, the same order and widths of parts, the same rows, buttons and badges. Only the content differs.
 - **None passes:** think of the products people know best for this job, and arrange the page the way they do. It becomes the model for the next one.
@@ -38,11 +44,13 @@ Everything that shows on the page is yours to design, including the parts that c
 
 ## 2b. Adding to a page
 
-A page that gets something new is designed again as a whole. Take a screenshot of it first and write the five lines for the page with the new part in it. That part gets the place its importance earns: it leads, joins a group that is already there, or sits a click away. Then move, shrink or merge what was there before, until the page looks as if it had been made this way from the start. Everything people could see and do on it stays within reach and works as before.
+A page that gets something new is designed again as a whole. First run `composer screenshots`, look at its `sweep-<path>` images and write the five lines for the page with the new part in it. That part gets the place its importance earns: it leads, joins a group that is already there, or sits a click away. Then move, shrink or merge what was there before, until the page looks as if it had been made this way from the start. Everything people could see and do on it stays within reach and works as before.
+
+In 2a and here, a page missing from `projectSweptPages()` or `projectSweptGuestPages()` has no sweep screenshots: add it to the list first.
 
 ## 2c. Showcase page
 
-When someone can answer, render three complete and clearly different directions, send the screenshots, and build the one they choose. When nobody can, write three directions in a sentence each and build the one that could belong to no other company.
+When someone can answer, three clearly different directions are shown to them as throwaway mockups while brainstorming, and they pick one. Build that one. When nobody can, write three directions in a sentence each and build the one that could belong to no other company.
 
 - **The first screen is enough to understand the offer:** what the visitor gains, in their words, and the one thing to do next.
 - **Show it, rather than describe it:** the product at work, or real pictures of the subject.
@@ -53,7 +61,19 @@ When someone can answer, render three complete and clearly different directions,
 
 ## 3. Look, then fix
 
-Build, take a screenshot at 1440 and at 390 wide, and open both images. Do the same for the other states a visitor meets, such as empty, error and result. Answer each question from the image:
+Build, then write the page's browser test. It reaches each state a visitor meets, such as empty, error, result and an open dialog, with `actingAs`, factories and clicks. In each state it asserts what that state must show, then calls `pageScreenshots($page, '<page>-<state>')`: the assertion first, so the state is on screen. States one test passes through belong in that one test. Commit the test with its screenshot calls.
+
+```php
+test('the credentials page shows an empty state', function () {
+    $this->actingAs(User::factory()->create());
+
+    $page = visit('/settings/credentials');
+    $page->assertSee('No credentials yet');
+    pageScreenshots($page, 'credentials-empty');
+});
+```
+
+Run `composer screenshots -- --filter=<the test>` and open both images of each state. Answer each question from the image:
 
 1. With eyes half closed, what stands out first? It has to be the lead.
 2. Which areas are empty, crowded or cut off?

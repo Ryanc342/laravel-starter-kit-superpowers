@@ -338,6 +338,112 @@ test('finds arch() tests in the project and its modules', function () {
     }
 });
 
+/**
+ * What opens a visible browser, as `relative/path: matched text`: Pest's
+ * headed and debug modes in tests under tests/ and each module's tests
+ * directory, and the same flags in composer.json and the workflows.
+ * tests/Unit/ProjectRulesTest.php is left out because it names them.
+ *
+ * @return list<string>
+ */
+function projectRulesHeadedBrowserUses(string $root): array
+{
+    $files = glob("$root/.github/workflows/*.yml") ?: [];
+    is_file("$root/composer.json") && $files[] = "$root/composer.json";
+
+    foreach (['tests', ...array_map(fn (string $directory): string => substr($directory, strlen($root) + 1), glob("$root/app-modules/*/tests", GLOB_ONLYDIR) ?: [])] as $testsDirectory) {
+        if (! is_dir("$root/$testsDirectory")) {
+            continue;
+        }
+
+        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator("$root/$testsDirectory", FilesystemIterator::SKIP_DOTS)) as $file) {
+            $file->getExtension() === 'php' && $files[] = $file->getPathname();
+        }
+    }
+
+    $found = [];
+
+    foreach ($files as $path) {
+        $relative = substr($path, strlen($root) + 1);
+
+        if ($relative === 'tests/Unit/ProjectRulesTest.php') {
+            continue;
+        }
+
+        preg_match_all('/->headed\(|->debug\(|--headed|--debug/', (string) file_get_contents($path), $matches);
+
+        foreach (array_unique($matches[0]) as $match) {
+            $found[] = "$relative: $match";
+        }
+    }
+
+    sort($found);
+
+    return $found;
+}
+
+test('finds what opens a visible browser', function () {
+    $root = sys_get_temp_dir().'/project-rules-headed-'.bin2hex(random_bytes(4));
+    $files = [
+        'tests/Browser/ATest.php' => "<?php\nvisit('/')->debug();\n",
+        'app-modules/crm/tests/Browser/BTest.php' => "<?php\npest()->browser()->headed();\n",
+        'composer.json' => "{\"scripts\": {\"check:browser\": \"php artisan test --headed\"}}\n",
+        '.github/workflows/check.yml' => "jobs:\n  check:\n    steps:\n      - run: composer check:browser --debug\n",
+        'tests/Unit/ProjectRulesTest.php' => "<?php\n// ->headed(\n",
+        'tests/Browser/CleanTest.php' => "<?php\nvisit('/')->assertSee('x');\n",
+    ];
+
+    foreach ($files as $path => $contents) {
+        is_dir(dirname("$root/$path")) || mkdir(dirname("$root/$path"), 0777, true);
+        file_put_contents("$root/$path", $contents);
+    }
+
+    try {
+        expect(projectRulesHeadedBrowserUses($root))->toBe([
+            '.github/workflows/check.yml: --debug',
+            'app-modules/crm/tests/Browser/BTest.php: ->headed(',
+            'composer.json: --headed',
+            'tests/Browser/ATest.php: ->debug(',
+        ]);
+    } finally {
+        (new Filesystem)->deleteDirectory($root);
+    }
+});
+
+test('opens no visible browser in tests, scripts or workflows', function () {
+    $uses = projectRulesHeadedBrowserUses(dirname(__DIR__, 2));
+
+    Assert::assertSame([], $uses, 'Remove '.implode(', ', $uses).': a visible browser window interrupts whoever is at the machine. Browser tests and `composer screenshots` run headless; read the screenshots in tests/Browser/Screenshots/pages instead.');
+});
+
+test('keeps the tools that open a visible browser denied', function () {
+    $settings = json_decode((string) file_get_contents(dirname(__DIR__, 2).'/.claude/settings.json'), true);
+
+    $required = [
+        'mcp__claude-in-chrome__*',
+        'mcp__plugin_superpowers-chrome_chrome__*',
+        'Skill(superpowers-chrome:browsing)',
+        'Skill(superpowers-chrome:browsing *)',
+        'Agent(superpowers-chrome:browser-user)',
+        'Agent(browser-user)',
+        'Bash(chrome-ws *)',
+        'Bash(open -a *Chrome*)',
+        'Bash(open -a *Chromium*)',
+        'Bash(open http://*)',
+        'Bash(open https://*)',
+        'Bash(npx playwright open *)',
+        'Bash(npx playwright codegen *)',
+        'Bash(npx playwright show-report *)',
+        'Bash(npx playwright show-trace *)',
+        'Bash(* --headed*)',
+        'Bash(* --debug*)',
+    ];
+
+    $missing = array_values(array_diff($required, $settings['permissions']['deny'] ?? []));
+
+    Assert::assertSame([], $missing, '.claude/settings.json lost these permissions.deny entries: '.implode(', ', $missing).'. They keep AI tools from opening a visible browser; a template sync puts them back.');
+});
+
 test('keeps pint.json as the template writes it', function () {
     $root = dirname(__DIR__, 2);
 

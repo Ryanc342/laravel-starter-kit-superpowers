@@ -2,6 +2,13 @@
 
 What to do in a project started from laravel-superpowers after it merges a template version. There is one section per version (`sp-vX.Y.Z` tag), newest first. Do what every section newer than the version you were on lists, oldest first. The `template-sync` skill (`.ai/skills/template-sync/`) has the steps for the merge itself. Sections before sp-v3.1.0 are in git history (`git show sp-v4.1.1:UPGRADING.md`).
 
+## sp-v5.3.0
+
+Agents look at pages only through `composer screenshots`, never a visible browser window. It builds the frontend and runs the browser tests headless with `PAGE_SCREENSHOTS` on: the sweep saves every page it opens, and `pageScreenshots()` calls in a page's own browser test save its states, each at 1440 and 390 wide, in `tests/Browser/Screenshots/pages`. `page-design` asks for those tests, and `.claude/settings.json` denies the Chrome tools, the commands that open a browser window and any command with `--headed` or `--debug`. With the switch off, `composer check:browser` saves nothing and runs as before.
+
+- Step 2 of the template sync takes `tests/Support/Template/browser.php`, `tests/Browser/PageSweepTest.php`, the new `tests/Browser/PageScreenshotsTest.php`, `tests/Unit/ProjectRulesTest.php`, `.ai/skills/page-design/` and `.ai/guidelines/project.md`. Merge by hand the `screenshots` script of `composer.json` (with its description) and the `permissions.deny` block of `.claude/settings.json`. Then run `php artisan boost:update`, `composer check` and `composer check:browser`.
+- `tests/Unit/ProjectRulesTest.php` now fails on a test, a Composer script or a workflow that uses headed or debug mode, and on a missing entry of the template's `permissions.deny`. Remove the headed or debug mode from the project's test.
+
 ## sp-v5.2.0
 
 Pest runs in parallel, one process per core, in `composer check` (the browser tests in `composer check:browser` stay one at a time: in parallel they were 15% slower on CI's two cores), and a test that runs past 120 seconds fails. CI keeps MySQL's data in memory, ends a wait for a table lock after 120 seconds and stops the `composer check` job after 120 minutes. The checks are the same; they take fewer CI minutes, and a stuck test no longer runs a job to GitHub's six-hour limit.

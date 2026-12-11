@@ -78,6 +78,15 @@
             "npm run build:dev",
             "@php artisan test --testsuite=Browser --compact"
         ],
+        "screenshots": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php artisan config:clear --ansi @no_additional_args",
+            "@php -r \"array_map('unlink', glob('tests/Browser/Screenshots/pages/*.png') ?: []);\" @no_additional_args",
+            "npm run build:dev @no_additional_args",
+            "@putenv PAGE_SCREENSHOTS=1",
+            "@php artisan test --testsuite=Browser --compact @additional_args",
+            "@php -r \"echo 'Screenshots: tests/Browser/Screenshots/pages'.PHP_EOL;\" @no_additional_args"
+        ],
         "fix": [
             "@lint",
             "npm run check:fix"
@@ -135,6 +144,7 @@
     "scripts-descriptions": {
         "check": "Run every check: Pint, PHPStan, Oxfmt + Oxlint, tsc, Vitest and Pest (no browser tests).",
         "check:browser": "Build the frontend in development mode, so React's warnings reach the console, and run the browser tests.",
+        "screenshots": "Build the frontend and run the browser tests with PAGE_SCREENSHOTS on: every swept page and every pageScreenshots() call saves a 1440 and a 390 wide screenshot to tests/Browser/Screenshots/pages.",
         "fix": "Fix what Pint, Oxfmt and Oxlint can fix on their own."
     }
 }
