@@ -7,7 +7,7 @@ Six categories, one subagent each. Every item says what it checks, how to check 
 - **Tools.** git (`log`, `shortlog`, `show`, `grep`, `diff`), reading code, and the project's own tools: PHPStan, Pest, Vitest, `php artisan route:list`, Composer (`outdated`, `audit`, `why`) and npm (`outdated`, `audit`, `view`). A one-off tool run without installing it into the project (`npx -y <package>@<version>`, a temporary Composer directory) is allowed where it helps; name it with its version in the evidence. Write nothing inside the repository.
 - **Code in scope.** PHP under `app/`, `bootstrap/`, `database/` and `routes/`, and TypeScript under `resources/js/`. Category 5 reads `tests/` and the `*.test.ts(x)` files; the database items read `database/migrations/`; the dependency items read `composer.json`, `package.json` and the lock files.
 - **Excluded from every item:** `vendor/`, `node_modules/`, `public/build/`, `bootstrap/cache/`, `storage/`, Wayfinder's generated `resources/js/actions/`, `resources/js/routes/` and `resources/js/wayfinder/`, lock files (except as dependency data), `docs/`.
-- **shadcn components.** A file in `resources/js/components/ui/` that the project only added, migrated, re-styled or synced (judge from `git log -- <file>` and, when unsure, its diff against the branch the project came from) is vendor code: never a finding for Q01–Q05 or Q25.
+- **shadcn components.** A file in `resources/js/components/ui/` whose every change came from shadcn's CLI (`add`, `apply`, `migrate`) or a sync (judge from `git log -- <file>` and, when unsure, its diff against the branch the project came from) is vendor code: never a finding for Q01–Q05 or Q25. A component someone edited by hand is project code and is checked like any other file.
 - **The template's configuration.** In a project, the paths in the two lists of `.ai/guidelines/project.md` ("The template owns these paths" and "Mixed files") are the template's, not the project's: no item checks them and no finding is located in them. The one exception: Q23–Q27 and the vulnerable packages under Q30 read the dependencies `composer.json` and `package.json` declare, and those findings stay at their lines. In the template repository nothing is left out for this reason.
 - **History.** Count only the project's own commits: `git log --no-merges HEAD ^<base>`, where `<base>` is `template/main` in a project and `upstream/main` in the template repository, from the later of 365 days ago and the project's first commit of its own. Q08, Q09, Q26 and Q31 count from the last report's date instead; on a first check, see each item.
 - **Rankings, not thresholds.** "Large", "often" and "complex" mean high within this project, not above a fixed number.
@@ -99,7 +99,7 @@ Build the picture of which file uses which once, for the whole category: PHP `us
 ### Q13 Coupling: how many files a file depends on and is used by
 
 - **Checks:** large files that depend on many other files.
-- **How:** among files with more lines than the median (vendor shadcn files left out), rank by how many project files each one uses. Files many others use but that use little themselves (`resources/js/lib/utils.ts`) are building blocks, not risks.
+- **How:** among files with more lines than the median (vendor shadcn files, as defined above, left out), rank by how many project files each one uses. Files many others use but that use little themselves (`resources/js/lib/utils.ts`) are building blocks, not risks.
 - **Report:** the top ten, each with what it uses, what uses it, its lines and the median.
 
 ### Q14 Controllers and services each doing their own job
@@ -183,7 +183,7 @@ Report production dependencies (`require`, `dependencies`) before development on
 ### Q25 Dependencies installed but not used
 
 - **Checks:** declared packages nothing uses, packages production installs that only tests or tools use, and packages the code imports without declaring them.
-- **How:** for each declared package, `git grep` its name and namespace in the code, config, `vite.config.ts`, scripts and workflows; a one-off `npx -y knip` or `shipmonk/composer-dependency-analyser` may pick candidates. Drop packages that register with Laravel and whose commands or services are used, tools loaded by name from config or scripts, drivers named in `config/`, and npm packages only vendor shadcn components use.
+- **How:** for each declared package, `git grep` its name and namespace in the code, config, `vite.config.ts`, scripts and workflows; a one-off `npx -y knip` or `shipmonk/composer-dependency-analyser` may pick candidates. Drop packages that register with Laravel and whose commands or services are used, tools loaded by name from config or scripts, drivers named in `config/`, and npm packages only shadcn components in `resources/js/components/ui/` use.
 - **Report:** each survivor, `verified` when no use is found, `possible` when it might be loaded in a way you could not trace. An undeclared import is a finding of its own kind, `verified`.
 
 ### Q26 Upgrades that broke something

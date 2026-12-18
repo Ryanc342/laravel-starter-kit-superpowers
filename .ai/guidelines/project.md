@@ -7,18 +7,16 @@
 - After changing a page, a form or anything a user clicks through, also run `composer check:browser`. It builds the frontend, with no SSR bundle, and runs the browser tests in `tests/Browser`.
 - While working, run the narrowest tests that cover the change (`php artisan test --compact --filter=...`, `npm run test -- <file>`). `composer check` is the final gate.
 - UI means the pages, layouts and components under `resources/js`, and `resources/css`. The project decides what its pages show and how they are laid out.
-- These UI rules override every skill, `shadcn` and `tailwindcss-development` included: ignore any skill advice to edit `resources/js/components/ui/`, to change or add CSS variables, or to apply or switch a preset that a skill gives on its own initiative (applying a preset the user asked for is fine).
-- Invoke the `page-design` skill before creating a page, changing how one is laid out, or adding anything to one that its visitors see. Finish its look-and-fix rounds before you report the task as done.
-    - While brainstorming, write its brief into the design document, and later into the plan. Show the three directions of a new or redesigned showcase page then too, as throwaway mockups, and let the user pick one. Whoever builds the page gets the brief and the chosen direction.
-    - Opus does this work. A session on another model gives the page to a subagent on Opus and does the rest of the task itself.
-    - It is the only skill for page design: do not use `frontend-design`, `impeccable` or another one.
+- Invoke the `ui-ux-design` skill for any change a user can see or click, small ones included, and follow its three steps at these points:
+    - While brainstorming, do its step 1 and write the five lines and the data list into the design document, and later into the plan. Settle there what the back end must give the page, such as undo, progress and empty data.
+    - While building, do its step 2.
+    - Before you report the task as done, do its step 3: look at the screenshots, answer its five questions and fix what fails, then look again. Then the session that handed out the work (a subagent cannot start another) gives a fresh subagent on Opus only the five lines and the screenshots, no code, to answer the five questions, and has what fails fixed. A small change has no five lines: its request stands in for them.
+    - In every review of a diff that changes UI, the reviewer does its step 3 and reports what fails as findings.
+    - Opus does steps 2 and 3, the review included. A session on another model writes step 1 itself while brainstorming, and gives the building and the looking to a subagent on Opus, which first checks the five lines and the data list, when the change has them, and raises any problem before it starts. The session does the rest of the task itself, including back-end work that does not touch the UI.
+    - It is the only skill for UI and UX design: do not use `frontend-design`, `impeccable`, `page-design`, `web-design-guidelines` or another one.
     - Look at a page only through `composer screenshots` (see the skill). Never open a visible browser window to look at a page yourself: no Chrome tool, no `open`, no Playwright command line, no headed or debug mode. `.claude/settings.json` denies the ones it can, and `tests/Unit/ProjectRulesTest.php` fails on headed or debug mode and on a missing `permissions.deny` entry. Showing the owner mockups while brainstorming is not looking at a page.
 - Before writing or changing UI, invoke the `shadcn` skill (in Claude Code, with the Skill tool). Reading its files is not enough: invoking it also loads the project's shadcn configuration and the components it has. Where it disagrees with `tailwindcss-development` or `inertia-react-development` on components or styling, follow the `shadcn` skill.
-- Colours and style come only from the shadcn preset the project applied, or the starter kit's theme before one is applied. Never change what the preset sets: a colour token in `:root` or `.dark` (chart and sidebar colours included), the radius, the fonts it chose or a component's classes. Not for contrast either.
-- The only additions to `resources/css/app.css` beyond the preset are the template's four hand fixes. Take them from the template's `app.css`; `tests/Unit/ProjectRulesTest.php` checks for: the CJK fallback `'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC'` right after the first family of `--font-sans`, `font-variant-numeric: tabular-nums;` on `body`, `cursor: pointer` on buttons that are not disabled, and a single `@theme` block. After a preset re-apply, put them back. The test reports any that are missing.
-- When a preset is applied, `vite.config.ts` loads the fonts the preset chose, in place of the starter kit's Instrument Sans.
-- Components come from shadcn's CLI. Never edit a file in `resources/js/components/ui/`, not even for a functional or accessibility fix. When a component cannot do what a page needs, use another shadcn component.
-- Invoke the `web-design-guidelines` skill on the changed UI files before you report a task that changed UI as done, and in every review of a diff that changes UI. An implementer fixes what it finds or says why a finding stays. A reviewer reports what it finds as findings. A finding whose fix would change the preset, add anything to `resources/css/app.css` beyond the four hand fixes, or edit a shadcn component file (see the components rule) is not fixed, and a reviewer does not report it. Judge by the skill's own rules only: never apply an outside standard, such as a WCAG contrast ratio, as if the skill said it.
+- When a preset is applied, `vite.config.ts` loads the fonts the preset chose.
 - Add shadcn components with its CLI. The `packageManager` field in `package.json` keeps the CLI on npm: without it, the starter kit's `pnpm-workspace.yaml` makes it install with pnpm. Preview first with `DO_NOT_TRACK=1 npx shadcn@latest add <name> --dry-run`. `--dry-run` lists every package the components use, installed or not: when it lists one that `package.json` does not have, ask the owner to approve it before you run the add. To keep every component the project already has, answer no to each overwrite prompt: `yes n | DO_NOT_TRACK=1 npx shadcn@latest add <name> --yes`. An unanswered prompt ends the run with nothing written. Overwrite an existing component only after reading its `--diff`.
 - When you fix problems from a quality-check report (`docs/quality-checks/`) and decide one is not a problem, add it to `docs/quality-checks/dismissed.md` as the report says, so the next check skips it.
 - A hook (`.ai/hooks/check.sh`, wired up in `.claude/settings.json`) runs `composer check` when a turn ends. When it reports failures, fix them before finishing.
@@ -37,6 +35,7 @@
 ## Development Workflow (superpowers)
 
 - Work through the superpowers skills: brainstorming, then writing-plans, then subagent-driven-development (or executing-plans), then requesting-code-review and finishing-a-development-branch. Use systematic-debugging for bugs and verification-before-completion before saying anything is done.
+- Invoke the `business-refactor` skill before designing or fixing anything that adds or changes a business rule, fixes and review rounds included. It points out the problems in the rules the change touches; design the fix through the normal workflow, and redesign an old rule rather than add an exception to it.
 - Write design specs to `docs/superpowers/specs/` and implementation plans to `docs/superpowers/plans/`. They are part of this workflow, so writing them needs no separate request; this overrides the general rule about creating documentation files.
 - laravel-superpowers itself deletes its own specs and plans from `docs/superpowers/` before the branch that wrote them merges into `develop`. Git history keeps them, and projects started from the template do not receive them. This applies only to laravel-superpowers: a project keeps its own.
 - Changes to behaviour or logic are test-driven: write the failing test first. Pure copy, styling and layout changes need no new tests, but `composer check` must still pass.
@@ -65,13 +64,14 @@
     - `tests/js/ai-hooks/`
     - `.ai/guidelines/project.md`
     - `.ai/hooks/check.sh`
-    - `.ai/skills/page-design/`
+    - `.ai/skills/ui-ux-design/`
     - `.ai/skills/quality-check/`
+    - `.ai/skills/business-refactor/`
     - `.ai/skills/template-sync/`
     - `.claude/skills/shadcn`
-    - `.claude/skills/web-design-guidelines`
-    - `.claude/skills/page-design`
+    - `.claude/skills/ui-ux-design`
     - `.claude/skills/quality-check`
+    - `.claude/skills/business-refactor`
     - `.claude/skills/template-sync`
     - `.node-version`
     - `.npmrc`
@@ -98,10 +98,9 @@
     - `.mcp.json`
     - `.github/workflows/check.yml`
 - Boost generates `CLAUDE.md` and `boost.json`, and installs Boost's own skills in `.claude/skills/`. A template sync keeps the project's version of them, and `php artisan boost:update` regenerates them.
-- Everything else is the project's, including all UI and app code, within the UI rules above.
+- Everything else is the project's, including all UI and app code.
 - A template-owned test holds for any UI a project has. One that fails after a project changes its UI is a template bug: report it, and do not edit it.
     - The page sweep's page lists are the exception: they are the project's. The template's defaults name the starter kit's pages, so the sweep and `tests/Feature/SweptPagesTest.php` fail by design once a project removes or moves one of them. Change the lists (`projectSweptPages()` and `projectSweptGuestPages()` in `tests/Support/*.php`, as "Test Runs" says), not the test.
-    - `tests/Unit/ProjectRulesTest.php` failing on `resources/css/app.css` is not a template bug either: one of the template's hand fixes is missing, for example after the preset was applied again. Put it back as the template's version writes it (`git show template/main:resources/css/app.css`).
 
 Syncing with the template or upstream: use the `template-sync` skill.
 
@@ -146,7 +145,7 @@ Syncing with the template or upstream: use the `template-sync` skill.
 ## CI
 
 - After you push `main`, watch its CI run: find it with `gh run list --branch main --commit "$(git rev-parse HEAD)"`, which lists nothing until GitHub has created the run, then run `gh run watch <run-id> --exit-status`. When it fails, fix it before you merge or push anything else.
-- Before merging a branch into `develop`, open a pull request and wait for its CI run to pass. The one exception is the quality-check skill's report commit, which changes only `docs/quality-checks/`.
+- Before merging a branch into `develop`, open a pull request and wait for its CI run to pass. The exceptions are the quality-check skill's report commit, which changes only `docs/quality-checks/`, and the business-refactor skill's list commit, which changes only `docs/business-refactor/`.
 
 ## Generated Files
 

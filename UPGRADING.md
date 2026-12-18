@@ -2,6 +2,19 @@
 
 What to do in a project started from laravel-superpowers after it merges a template version. There is one section per version (`sp-vX.Y.Z` tag), newest first. Do what every section newer than the version you were on lists, oldest first. The `template-sync` skill (`.ai/skills/template-sync/`) has the steps for the merge itself. Sections before sp-v3.1.0 are in git history (`git show sp-v4.1.1:UPGRADING.md`).
 
+## sp-v5.4.0
+
+A new template skill, `business-refactor`, points out business-rule problems with Invariant, Domain Model and Accidental Complexity Analysis: invariants that are violated or scattered across operations, homonyms and duplicate concepts, detours, special-case accretion and dead rules. It only points problems out; fixes go through the normal workflow. `.ai/guidelines/project.md` has agents invoke it before designing or fixing anything that adds or changes a business rule, for the rules that change touches. When the owner asks for a business refactor of the whole project, it writes a list to `docs/business-refactor/` and commits it like a quality-check report.
+
+- Step 2 of the template sync takes `.ai/skills/business-refactor/`, `.claude/skills/business-refactor`, `tests/Unit/ProjectRulesTest.php` and `.ai/guidelines/project.md`. Merge the `business-refactor` entry into the skills of `boost.json` by hand. Then run `php artisan boost:update` and `composer check`.
+
+The template's front-end design rules are replaced by one workflow, the template skill `ui-ux-design`: think it through, build it, look at the screenshots and fix. Its 27 design areas, in `references/domains.md`, are what each decision rests on. `.ai/guidelines/project.md` has agents use it for any change a user can see or click, small ones included: step 1 while brainstorming, step 2 while building, step 3 before reporting done and in every review of a UI diff. Opus does steps 2 and 3. The old limits are gone: the preset is a starting point, a page that needs another colour or size adds it to the theme, and a shadcn component that does not fit is edited or replaced by one of the project's own.
+
+- Step 2 of the template sync takes `.ai/skills/ui-ux-design/`, `.claude/skills/ui-ux-design`, `tests/Unit/ProjectRulesTest.php`, `skills-lock.json` and `.ai/guidelines/project.md`. Delete `.ai/skills/page-design/`, `.claude/skills/page-design` and `.claude/skills/web-design-guidelines/`. In the skills of `boost.json`, replace `page-design` with `ui-ux-design` by hand. Then run `php artisan boost:update` and `composer check`.
+- The preset lock, the ban on editing `resources/js/components/ui/` and the rule that `resources/css/app.css` holds only the four hand fixes are gone, and `ProjectRulesTest.php` no longer checks the hand fixes. Keep them: the CJK fallback and tabular numbers still help.
+- Nothing done earlier to follow the old rules, such as a component put back to what the CLI writes, needs undoing. A page changes under the new workflow when a task next touches it.
+- The template now applies the shadcn preset `b1aIuOvo0` (Luma, stone, blue, Figtree, large radius) as the starting point of new projects. A project keeps the preset it has.
+
 ## sp-v5.3.0
 
 Agents look at pages only through `composer screenshots`, never a visible browser window. It builds the frontend and runs the browser tests headless with `PAGE_SCREENSHOTS` on: the sweep saves every page it opens, and `pageScreenshots()` calls in a page's own browser test save its states, each at 1440 and 390 wide, in `tests/Browser/Screenshots/pages`. `page-design` asks for those tests, and `.claude/settings.json` denies the Chrome tools, the commands that open a browser window and any command with `--headed` or `--debug`. With the switch off, `composer check:browser` saves nothing and runs as before.

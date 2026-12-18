@@ -162,7 +162,7 @@ test('has only the template\'s guideline files', function () {
 test('has only the template\'s own skills', function () {
     $root = dirname(__DIR__, 2);
 
-    $extra = projectRulesUnexpectedTopLevel("$root/.ai/skills", ['quality-check', 'page-design', 'template-sync']);
+    $extra = projectRulesUnexpectedTopLevel("$root/.ai/skills", ['quality-check', 'ui-ux-design', 'template-sync', 'business-refactor']);
 
     Assert::assertSame([], $extra, 'Remove from .ai/skills: '.implode(', ', $extra).'. A project keeps no skills of its own; raise the skill with the template.');
 });
@@ -206,62 +206,6 @@ test('keeps Boost from writing project rules', function () {
     );
 
     Assert::assertStringNotContainsString('env(', implode("\n", $lines), $message);
-});
-
-/**
- * The hand fixes the template makes to app.css that a project must keep.
- *
- * @return list<string>
- */
-function projectRulesCssProblems(string $css): array
-{
-    $flat = trim((string) preg_replace('/\s+/', ' ', $css));
-    $problems = [];
-
-    $themes = preg_match_all('/@theme(\s+inline)?\s*\{/', $flat);
-
-    if ($themes !== 1) {
-        $problems[] = "app.css needs exactly one @theme block, found $themes";
-    }
-
-    $cjk = ['PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC'];
-    $fontsOk = false;
-
-    if (preg_match('/--font-sans:([^;]*);/', $flat, $font)) {
-        $items = array_map(
-            fn (string $item): string => trim($item, " '\""),
-            explode(',', $font[1]),
-        );
-        $fontsOk = array_slice($items, 1, 4) === $cjk;
-    }
-
-    if (! $fontsOk) {
-        $problems[] = '--font-sans needs the CJK fallback right after its first family';
-    }
-
-    $base = '';
-
-    if (preg_match('/@layer base \{(.*)$/', $flat, $layer)) {
-        $base = $layer[1];
-    }
-
-    if (! preg_match('/\bbody \{[^}]*font-variant-numeric: tabular-nums;/', $base)) {
-        $problems[] = 'body needs font-variant-numeric: tabular-nums in @layer base';
-    }
-
-    if (! preg_match('/button:not\(:disabled\)[^{}]*\{[^}]*cursor: pointer;/', $base)) {
-        $problems[] = 'buttons need the pointer cursor rule in @layer base';
-    }
-
-    return $problems;
-}
-
-test('has the template\'s hand fixes in app.css', function () {
-    $root = dirname(__DIR__, 2);
-
-    $problems = projectRulesCssProblems((string) file_get_contents("$root/resources/css/app.css"));
-
-    Assert::assertSame([], $problems, 'resources/css/app.css lost the template\'s hand fixes ('.implode('; ', $problems).'). Put them back as the template\'s version writes them: `git show template/main:resources/css/app.css` prints it.');
 });
 
 /**
@@ -526,7 +470,7 @@ test('lists only allowed skills in boost.json', function () {
 
     $provided = json_decode($process->getOutput(), true);
 
-    $extra = array_values(array_diff($listed, $provided, ['page-design', 'quality-check', 'template-sync']));
+    $extra = array_values(array_diff($listed, $provided, ['ui-ux-design', 'quality-check', 'template-sync', 'business-refactor']));
 
     Assert::assertSame([], $extra, 'Remove from the skills of boost.json: '.implode(', ', $extra).'. A project adds no skill of its own, and Boost lists only the skills of the packages it has; raise the skill with the template.');
 });
