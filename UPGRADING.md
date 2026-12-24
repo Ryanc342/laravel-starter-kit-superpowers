@@ -2,6 +2,26 @@
 
 What to do in a project started from laravel-superpowers after it merges a template version. There is one section per version (`sp-vX.Y.Z` tag), newest first. Do what every section newer than the version you were on lists, oldest first. The `template-sync` skill (`.ai/skills/template-sync/`) has the steps for the merge itself. Sections before sp-v3.1.0 are in git history (`git show sp-v4.1.1:UPGRADING.md`).
 
+## sp-v5.5.0
+
+The last version of this template with Inertia and the starter kit. After it, `template/main` moves to a new template with an API and its own React app, and a project of this one cannot sync to it. It stays on `sp-v5.*`, which gets security fixes only.
+
+- **Sync to this version before you sync to anything newer.** Its `template-sync` skill recognises the new template and stops; the older skill does not, and would merge it. If `git show template/main:composer.json | grep inertiajs/inertia-laravel` prints nothing, merge the tag `sp-v5.5.0` instead of `template/main`.
+- Packages with known security problems are updated in `composer.lock`. The project's own lock file does not come from the template: run `composer audit --locked`, then `composer update <the packages it names> --no-scripts` with the packages Composer asks for beside them (Guzzle needs `guzzlehttp/psr7` and `guzzlehttp/promises`), `php artisan package:discover`, and the checks.
+
+The template skill `ui-ux-design` and its three-step workflow are gone. `.ai/guidelines/project.md` keeps only the basic UI rules: invoke `shadcn` before writing or changing UI, add components with its CLI, load the preset's fonts, and look at pages only through `composer screenshots`, never a visible browser window.
+
+- Step 2 of the template sync takes `tests/Unit/ProjectRulesTest.php` and `.ai/guidelines/project.md`. Delete `.ai/skills/ui-ux-design/` and `.claude/skills/ui-ux-design`, and remove `ui-ux-design` from the skills of `boost.json` by hand. Then run `php artisan boost:update` and `composer check`.
+- Nothing built under the workflow needs undoing.
+- `tests/Unit/ProjectRulesTest.php` now fails when the project has `app-modules/` and the `paths` of `phpstan.neon` lack it. Add `- app-modules/` under `paths` before running `composer check`.
+- `.claude/settings.json` denies `Bash(pkill *)` and `Bash(killall *)`. Merge the two entries into the project's `permissions.deny` (step 4 of the sync).
+- CI runs only on pushes to `main`: merge the template's `on:` hunk of `.github/workflows/check.yml`. Branches merge into `develop` once `composer check` and `composer check:browser` pass, without a pull request.
+- The lists of template-owned and mixed files moved from `.ai/guidelines/project.md` to `.ai/template-files.md`, which the template owns. The `template-sync` skill you run for this sync is the project's old one, so in its steps 2–4 read the project's lists with `git show HEAD:.ai/guidelines/project.md` and the template's with `git show MERGE_HEAD:.ai/template-files.md`, and take `.ai/template-files.md` whole in step 2. In its step 7, merge into `develop` without a pull request: CI no longer runs on pull requests.
+- `.ai/guidelines/project.md` keeps only facts and workflow triggers; rules a check already enforces with its own message are gone from it. `config/boost.php` excludes Boost's `pint/core` guideline. Step 2 of the sync takes both; then run `php artisan boost:update`, `composer check` and `composer check:browser`.
+- The page sweep now also fails when a page is wider than the screen or has text cut off by a hidden overflow. Fix the project's pages; report a finding that comes from inside a shadcn component to the template.
+- The page sweep also opens a test-only page, `resources/js/pages/template/component-gallery.tsx`, once for each file in `resources/js/components/ui` and checks that component the same way; `tests/Unit/ComponentGalleryTest.php` fails when a component has no example there. Step 2 of the template sync takes both files. A component the project adds with the shadcn CLI needs an example in the gallery: report it to the template.
+- `.ai/guidelines/project.md` gains three rules for pages: the AI decides which pages a requirement needs and writes one line per page in the spec (who, what task, what matters most, how much data); how much a page holds follows its purpose; after changing pages, a fresh subagent checks the `composer screenshots` against those lines. Step 2 of the template sync takes the file; run `php artisan boost:update` afterwards.
+
 ## sp-v5.4.0
 
 A new template skill, `business-refactor`, points out business-rule problems with Invariant, Domain Model and Accidental Complexity Analysis: invariants that are violated or scattered across operations, homonyms and duplicate concepts, detours, special-case accretion and dead rules. It only points problems out; fixes go through the normal workflow. `.ai/guidelines/project.md` has agents invoke it before designing or fixing anything that adds or changes a business rule, for the rules that change touches. When the owner asks for a business refactor of the whole project, it writes a list to `docs/business-refactor/` and commits it like a quality-check report.

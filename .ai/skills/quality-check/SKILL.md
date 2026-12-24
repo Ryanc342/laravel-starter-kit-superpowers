@@ -32,7 +32,7 @@ Run `git status --porcelain` and `git rev-parse --abbrev-ref HEAD`. Check only `
 The template repository (laravel-superpowers itself) is the one whose `upstream` remote is `laravel/react-starter-kit` (`git remote get-url upstream`). Anything else is a project.
 
 - **Template repository:** the report is written but not committed, so new projects do not inherit it. When `git check-ignore -q docs/quality-checks/x.md` fails, stop and write nothing: tell the user to add `/docs/quality-checks/` to `.git/info/exclude` and ask again, because an uncommitted report would stop the next check at step 1.
-- **Project:** when `.ai/guidelines/project.md` has no "The template owns these paths" list naming `.ai/skills/quality-check/`, or `git rev-parse --verify template/main` fails, stop and write nothing. Tell the user to sync the template first (the `template-sync` skill) and ask again: without the list the check cannot tell the template's files from the project's, and without `template/main` the history items would count the template's commits as the project's work.
+- **Project:** when `.ai/template-files.md` is missing or its "The template owns these paths" list does not name `.ai/skills/quality-check/`, or `git rev-parse --verify template/main` fails, stop and write nothing. Tell the user to sync the template first (the `template-sync` skill) and ask again: without the list the check cannot tell the template's files from the project's, and without `template/main` the history items would count the template's commits as the project's work.
 
 ### 3. The last report, the new report's path and the dismissed list
 

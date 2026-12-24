@@ -16,7 +16,6 @@
         "tailwindcss-development",
         "business-refactor",
         "quality-check",
-        "template-sync",
-        "ui-ux-design"
+        "template-sync"
     ]
 }

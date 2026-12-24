@@ -5,7 +5,7 @@ description: Use when the user asks to sync the project with the laravel-superpo
 
 # Template sync
 
-The lists of template-owned and mixed files are in `.ai/guidelines/project.md`, under "Template-owned and mixed files".
+The lists of template-owned and mixed files are in `.ai/template-files.md`. A project's version from before that file existed keeps them in `.ai/guidelines/project.md`, under "Template-owned and mixed files".
 
 ## Template sync
 
@@ -14,10 +14,11 @@ The lists of template-owned and mixed files are in `.ai/guidelines/project.md`, 
 - Sync in this order:
     1. Fetch the template, read its upgrade notes, and merge it:
         - Fetch the template's `main` and its `sp-v*` tags: `git fetch template main 'refs/tags/sp-v*:refs/tags/sp-v*'`. Never pass `--force` when you fetch the template's tags: it would rewrite the project's own tags of the same names.
+        - Is `template/main` still the template this project came from? `git show template/main:composer.json | grep inertiajs/inertia-laravel` prints a line when it is. When it prints nothing, `template/main` holds the new template, without Inertia and the starter kit: a project cannot sync to it, and merging it would take the project apart. Do not merge it. Take the newest version of the old template instead, which gets security fixes only: `git tag -l 'sp-v5.*' --sort=-v:refname | head -1`. Read `<that tag>` for `template/main` in every step below. When the project already has it (`git merge-base --is-ancestor <that tag> HEAD`), stop and tell the user that there is nothing newer for this project.
         - Read the template's `UPGRADING.md` (`git show template/main:UPGRADING.md`) and do what it lists for each template version (`sp-vX.Y.Z` tag) newer than the last one merged. Some of its steps change the steps below, among them how the lock files are resolved.
         - Cut `chore/sync-template-<YYYY-MM-DD>` from `develop` and run `git merge --no-ff --no-commit template/main`. Without `--no-ff`, git fast-forwards when `develop` is behind the template: there is then no `MERGE_HEAD`, and the template's whole tree, its UI included, is already on the branch.
     2. Take the template's version of every template-owned path.
-        - The paths are two lists put together, so the tooling the template dropped goes too: the "The template owns these paths" list in the project's current version of `.ai/guidelines/project.md`, and the same list in the template's new one (`git show MERGE_HEAD:.ai/guidelines/project.md`).
+        - The paths are two lists put together, so the tooling the template dropped goes too: the "The template owns these paths" list in the project's version from before the merge (`git show HEAD:.ai/template-files.md`, or, when `HEAD` has no such file, the same list in `git show HEAD:.ai/guidelines/project.md`), and the list in the template's new version (`git show MERGE_HEAD:.ai/template-files.md`). Read them from `HEAD` and `MERGE_HEAD`, not the working tree: the merge has already changed both files there. The mixed files of both versions, which steps 3 and 4 use, come from the same places.
         - A project's version from before sp-v3.0.0 has no such list. Use the paths that the sp-v3.0.0 entry names instead (`git show sp-v4.1.1:UPGRADING.md`). Never use an older ownership sentence or table: they named UI paths and whole folders.
         - A path the template's new version lists as mixed stays mixed, even if an old list named it. A path it lists as template-owned is taken whole, even if an old list named it mixed.
         - Restore each path `MERGE_HEAD` has (`git ls-tree -r --name-only MERGE_HEAD -- <path>` prints it): `git restore --source=MERGE_HEAD --staged --worktree -- <each such path>`.
@@ -26,7 +27,7 @@ The lists of template-owned and mixed files are in `.ai/guidelines/project.md`, 
     4. Merge the mixed files by hand: keep the project's own changes, take only the template's tooling hunks, and leave no conflict marker behind. Step 3 staged the conflicted ones, so they no longer show as unmerged: `git grep -l '^<<<<<<<' -- <each mixed file>` finds them.
     5. Resolve the lock files as the next two rules say.
     6. Run `php artisan boost:update`.
-    7. Run `composer check` and `composer check:browser`, push the branch, open a pull request into `develop` and merge it when its CI run has passed.
+    7. Run `composer check` and `composer check:browser`, then merge the branch into `develop`.
 - For `composer.lock`, start from the project's version, which step 3 puts back. Then run `composer update <the packages whose constraints the template changed> --no-scripts`, then `php artisan package:discover` and `php artisan boost:update`. Never add `-W`. When other packages must move too, use `--with-dependencies` and name the package.
 - Treat `package-lock.json` the same way: start from the project's version, merge `package.json` by hand, then run `npm update <the packages the template changed>`. Never add `--force` or `--legacy-peer-deps`.
 

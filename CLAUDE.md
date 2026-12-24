@@ -5,155 +5,65 @@
 
 ## Definition of Done
 
-- A task is finished only when `composer check` passes. It runs Pint, PHPStan, Oxfmt + Oxlint, tsc, Vitest and Pest, and stops at the first failure. Pest runs in parallel in `composer check`, one process per core. `composer check:browser` runs the browser tests one at a time: each keeps a browser and the app busy, so on CI's two cores parallel browser tests were slower.
-- Run `composer fix` to apply the fixes Pint, Oxfmt and Oxlint can make on their own, then run `composer check` again.
-- After changing a page, a form or anything a user clicks through, also run `composer check:browser`. It builds the frontend, with no SSR bundle, and runs the browser tests in `tests/Browser`.
-- While working, run the narrowest tests that cover the change (`php artisan test --compact --filter=...`, `npm run test -- <file>`). `composer check` is the final gate.
+- A task is finished when `composer check` passes (Pint, PHPStan, Oxfmt + Oxlint, tsc, Vitest, Pest). After changing a page, a form or anything a user clicks through, also run `composer check:browser`, which builds the frontend and runs the browser tests in `tests/Browser`.
+- `composer fix` applies what Pint, Oxfmt and Oxlint can fix on their own.
+- While working, run the narrowest tests that cover the change (`php artisan test --compact --filter=...`, `npm run test -- <file>`).
+- A Stop hook runs `composer check` when a turn ends and sends back what failed: fix it before finishing. When it says the check did not run or is still failing, run `composer check` yourself.
 - UI means the pages, layouts and components under `resources/js`, and `resources/css`. The project decides what its pages show and how they are laid out.
-- Invoke the `ui-ux-design` skill for any change a user can see or click, small ones included, and follow its three steps at these points:
-    - While brainstorming, do its step 1 and write the five lines and the data list into the design document, and later into the plan. Settle there what the back end must give the page, such as undo, progress and empty data.
-    - While building, do its step 2.
-    - Before you report the task as done, do its step 3: look at the screenshots, answer its five questions and fix what fails, then look again. Then the session that handed out the work (a subagent cannot start another) gives a fresh subagent on Opus only the five lines and the screenshots, no code, to answer the five questions, and has what fails fixed. A small change has no five lines: its request stands in for them.
-    - In every review of a diff that changes UI, the reviewer does its step 3 and reports what fails as findings.
-    - Opus does steps 2 and 3, the review included. A session on another model writes step 1 itself while brainstorming, and gives the building and the looking to a subagent on Opus, which first checks the five lines and the data list, when the change has them, and raises any problem before it starts. The session does the rest of the task itself, including back-end work that does not touch the UI.
-    - It is the only skill for UI and UX design: do not use `frontend-design`, `impeccable`, `page-design`, `web-design-guidelines` or another one.
-    - Look at a page only through `composer screenshots` (see the skill). Never open a visible browser window to look at a page yourself: no Chrome tool, no `open`, no Playwright command line, no headed or debug mode. `.claude/settings.json` denies the ones it can, and `tests/Unit/ProjectRulesTest.php` fails on headed or debug mode and on a missing `permissions.deny` entry. Showing the owner mockups while brainstorming is not looking at a page.
-- Before writing or changing UI, invoke the `shadcn` skill (in Claude Code, with the Skill tool). Reading its files is not enough: invoking it also loads the project's shadcn configuration and the components it has. Where it disagrees with `tailwindcss-development` or `inertia-react-development` on components or styling, follow the `shadcn` skill.
+- Look at a page only through `composer screenshots`, which saves 1440 and 390 wide screenshots of every page the sweep opens and of every `pageScreenshots()` call in `tests/Browser/Screenshots/pages`. A visible browser window (Chrome tools, `open`, the Playwright command line, headed or debug mode) interrupts whoever is at the machine.
+- How much a page holds follows its purpose: what the user needs now is in view, the rest one step away.
+- Before writing or changing UI, invoke the `shadcn` skill with the Skill tool: invoking it loads the project's shadcn configuration and components. Where it disagrees with `tailwindcss-development` or `inertia-react-development` on components or styling, follow `shadcn`.
 - When a preset is applied, `vite.config.ts` loads the fonts the preset chose.
-- Add shadcn components with its CLI. The `packageManager` field in `package.json` keeps the CLI on npm: without it, the starter kit's `pnpm-workspace.yaml` makes it install with pnpm. Preview first with `DO_NOT_TRACK=1 npx shadcn@latest add <name> --dry-run`. `--dry-run` lists every package the components use, installed or not: when it lists one that `package.json` does not have, ask the owner to approve it before you run the add. To keep every component the project already has, answer no to each overwrite prompt: `yes n | DO_NOT_TRACK=1 npx shadcn@latest add <name> --yes`. An unanswered prompt ends the run with nothing written. Overwrite an existing component only after reading its `--diff`.
-- When you fix problems from a quality-check report (`docs/quality-checks/`) and decide one is not a problem, add it to `docs/quality-checks/dismissed.md` as the report says, so the next check skips it.
-- A hook (`.ai/hooks/check.sh`, wired up in `.claude/settings.json`) runs `composer check` when a turn ends. When it reports failures, fix them before finishing.
-    - After each edit it notes the worktree the edited file is in. When a turn ends it checks those worktrees and the one the session's cwd is in, but only a worktree whose uncommitted changes differ from the last ones that passed there, whoever made them.
-    - When all of a worktree's uncommitted changes are Markdown, it formats them with the worktree's own `node_modules/.bin/vp` and runs `vp check` on them instead of `composer check`.
-    - A second failure in a row, or another test run holding the test database, only prints a message and lets the turn end. Neither counts as a pass: run `composer check` yourself.
+- Add shadcn components with its CLI, which `packageManager` in `package.json` keeps on npm. Preview with `DO_NOT_TRACK=1 npx shadcn@latest add <name> --dry-run`; when it lists a package `package.json` lacks, ask the owner to approve it first. Keep existing components by answering no to each overwrite: `yes n | DO_NOT_TRACK=1 npx shadcn@latest add <name> --yes`. Overwrite one only after reading its `--diff`.
+- When you fix a quality-check report (`docs/quality-checks/`) and decide a finding is not a problem, add it to `docs/quality-checks/dismissed.md` as the report says.
 
 ## Project Rules
 
-- Every rule and check comes from the template. A project adds no rule or check of its own, of any kind: no guideline file or section, no `.ai/rules`, no skill, no lint or static-analysis rule, and no test that checks how code is written rather than what the project's features do. A problem that needs a rule or a check is raised with the template owner, fixed in the template and synced down.
-- Tests of the project's own features are not rules, and neither are the values the template asks a project to fill in, such as the page sweep's lists in `tests/Support/*.php`. Nor are the skills and guidelines Boost installs for a Composer package the project uses.
-- There is no place for business context either. What the app is for and its domain terms live in the project's specs (`docs/superpowers/specs/`) and its code. Do not write them into a guideline.
-- A project's own `arch()` tests are rules too, safety ones included, such as a tenant-isolation test. The template's `tests/Unit/ArchTest.php` is the only architecture test.
-- `tests/Unit/ProjectRulesTest.php` fails `composer check` on the parts of these rules a test can see.
+- Rules and checks come only from the template. A project adds none of its own: no guideline, no `.ai/rules`, no skill, no lint or static-analysis rule, no `arch()` test, and no business context in a guideline (that lives in `docs/superpowers/specs/` and the code). Tests of the project's features and the values the template asks for, such as the page sweep's lists, are the project's. Raise a needed rule with the template owner. `tests/Unit/ProjectRulesTest.php` fails on what it can see.
+- `tests/Unit/ArchTest.php` is the only architecture test; its failure message names the rule and the fix. A module lives in `app-modules/<module>/`, is installed as a symlinked Composer path repository, and maps `Modules\<Module>\` to `src/`. The core uses nothing in a module, and a module uses another only through its `Contracts` and `Events` namespaces.
 
 ## Development Workflow (superpowers)
 
-- Work through the superpowers skills: brainstorming, then writing-plans, then subagent-driven-development (or executing-plans), then requesting-code-review and finishing-a-development-branch. Use systematic-debugging for bugs and verification-before-completion before saying anything is done.
-- Invoke the `business-refactor` skill before designing or fixing anything that adds or changes a business rule, fixes and review rounds included. It points out the problems in the rules the change touches; design the fix through the normal workflow, and redesign an old rule rather than add an exception to it.
-- Write design specs to `docs/superpowers/specs/` and implementation plans to `docs/superpowers/plans/`. They are part of this workflow, so writing them needs no separate request; this overrides the general rule about creating documentation files.
-- laravel-superpowers itself deletes its own specs and plans from `docs/superpowers/` before the branch that wrote them merges into `develop`. Git history keeps them, and projects started from the template do not receive them. This applies only to laravel-superpowers: a project keeps its own.
-- Changes to behaviour or logic are test-driven: write the failing test first. Pure copy, styling and layout changes need no new tests, but `composer check` must still pass.
+- Work through the superpowers skills: brainstorming, writing-plans, subagent-driven-development (or executing-plans), requesting-code-review, finishing-a-development-branch. Use systematic-debugging for bugs and verification-before-completion before saying anything is done.
+- Invoke the `business-refactor` skill before designing or fixing anything that adds or changes a business rule, fixes and review rounds included. Redesign an old rule rather than add an exception to it.
+- Write design specs to `docs/superpowers/specs/` and plans to `docs/superpowers/plans/`; they need no separate request.
+- The AI decides which pages a requirement needs and gives each a line in the spec: who uses it, for what task, what matters most, how much data. Ask the developer, in business terms, only about a priority you cannot infer that would change a page.
+- After changing pages, run `composer screenshots` and have a fresh subagent check the changed pages' screenshots against those lines, reporting only: purpose not met; content hidden, overlapping or cut off; what matters most hard to find.
+- laravel-superpowers itself deletes its own specs and plans before the branch that wrote them merges into `develop`; a project keeps its own.
+- Changes to behaviour or logic are test-driven: write the failing test first. Pure copy, styling and layout changes need no new tests.
 
 ## Branches
 
-- `main` is what has been released. `develop` is where finished work comes together. Work happens on short-lived branches cut from `develop` (`feature/<name>`, `fix/<name>`) and merges back into `develop` when `composer check` and `composer check:browser` pass. `develop` goes into `main` only as a release, when the user asks for it. Reviews and diffs compare against `develop`, not `main`.
-- Never run `composer` or `php artisan boost:update` with `-q`, and after any `composer update`, `require` or `remove` check that `git status` shows no template file rewritten.
-
-### Template-owned and mixed files
-
-- The template owns these paths. A project does not edit them, and a template sync takes them whole from the template:
-    - `tests/Support/Template/`
-    - `tests/Browser/PageSweepTest.php`
-    - `tests/Browser/BrowserActionTimeoutTest.php`
-    - `tests/Browser/PageScreenshotsTest.php`
-    - `tests/Feature/SweptPagesTest.php`
-    - `tests/Feature/TestDatabaseTest.php`
-    - `tests/Feature/TestTimeLimitTest.php`
-    - `tests/Unit/TestRunProbesTest.php`
-    - `tests/Feature/ViteIsolationTest.php`
-    - `tests/Unit/ArchTest.php`
-    - `tests/Unit/AgentGuidanceTest.php`
-    - `tests/Unit/ProjectRulesTest.php`
-    - `tests/Unit/TemplateTestHelpersTest.php`
-    - `tests/js/ai-hooks/`
-    - `.ai/guidelines/project.md`
-    - `.ai/hooks/check.sh`
-    - `.ai/skills/ui-ux-design/`
-    - `.ai/skills/quality-check/`
-    - `.ai/skills/business-refactor/`
-    - `.ai/skills/template-sync/`
-    - `.claude/skills/shadcn`
-    - `.claude/skills/ui-ux-design`
-    - `.claude/skills/quality-check`
-    - `.claude/skills/business-refactor`
-    - `.claude/skills/template-sync`
-    - `.node-version`
-    - `.npmrc`
-    - `.editorconfig`
-    - `.github/dependabot.yml`
-    - `.ai/guidelines/deployments/core.blade.php`
-    - `config/boost.php`
-    - `pint.json`
-    - `skills-lock.json`
-    - `UPGRADING.md`
-- Mixed files hold the template's tooling and the project's own changes. A template sync takes only the template's tooling hunks, merged by hand, and keeps the rest of the project's version:
-    - `tests/Pest.php` (it keeps the project's own `pest()` and `uses()` configuration)
-    - `tests/bootstrap.php`
-    - `tests/TestCase.php`
-    - `composer.json`
-    - `package.json`
-    - `vite.config.ts`
-    - `tsconfig.json`
-    - `.gitignore`
-    - `phpunit.xml`
-    - `.env.example`
-    - `phpstan.neon` (a project only adds to `paths`)
-    - `.claude/settings.json` (its hooks block is the template's)
-    - `.mcp.json`
-    - `.github/workflows/check.yml`
-- Boost generates `CLAUDE.md` and `boost.json`, and installs Boost's own skills in `.claude/skills/`. A template sync keeps the project's version of them, and `php artisan boost:update` regenerates them.
-- Everything else is the project's, including all UI and app code.
-- A template-owned test holds for any UI a project has. One that fails after a project changes its UI is a template bug: report it, and do not edit it.
-    - The page sweep's page lists are the exception: they are the project's. The template's defaults name the starter kit's pages, so the sweep and `tests/Feature/SweptPagesTest.php` fail by design once a project removes or moves one of them. Change the lists (`projectSweptPages()` and `projectSweptGuestPages()` in `tests/Support/*.php`, as "Test Runs" says), not the test.
-
-Syncing with the template or upstream: use the `template-sync` skill.
+- `main` is what has been released; `develop` collects finished work. Work on short-lived branches cut from `develop` (`feature/<name>`, `fix/<name>`) and merge them back into `develop`, without a pull request, once `composer check` and `composer check:browser` pass. `develop` goes into `main` only as a release, when the user asks. Reviews and diffs compare against `develop`.
+- Never run `composer` or `php artisan boost:update` with `-q`. After `composer update`, `require` or `remove`, check that `git status` shows no template file rewritten.
+- The template-owned and mixed files are listed in `.ai/template-files.md`. Do not edit a template-owned file. A template-owned test that fails after the project changes its UI is a template bug: report it, and do not edit it. The page sweep's page lists are the project's.
+- Syncing with the template or upstream: use the `template-sync` skill.
 
 ## Git Worktrees
 
 - superpowers creates worktrees in `.worktrees/`, which git ignores.
-- Set up a new worktree on its own: copy `.env` and give `DB_DATABASE` a name of its own (for example the app name plus the branch name), so neither its database nor its `_test` database clashes with another checkout. Then run `composer install`, `npm install`, `php artisan migrate --force` and `npm run build`.
+- Set up a new worktree on its own: copy `.env` and give `DB_DATABASE` a name of its own (for example the app name plus the branch name), then run `composer install`, `npm install`, `php artisan migrate --force` and `npm run build`.
 
 ## Database
 
-- Development and the tests use MySQL, like production. The tests use their own database, `DB_DATABASE` with a `_test` suffix, which `tests/bootstrap.php` creates when it is missing. Never point the tests at the development database.
-- MySQL must be running locally for `composer check` to pass.
+- Development and the tests use MySQL, which must be running for `composer check`. The tests use `DB_DATABASE` with a `_test` suffix; never point them at the development database.
 
 ## Test Runs
 
-- Never stop processes by name: no `pkill -f`, no `killall`, no `kill $(pgrep ...)`. They also hit the test runs of other projects.
-- Stop a stuck test run only by the process group of the command you started: `kill -- -<pgid>`, with the group from `ps -o pgid= -p <pid>`, and only when it differs from your own shell's group, `ps -o pgid= -p $$`. That stops Pest with it. Killing only the PID of `composer` or `php artisan test` leaves Pest running to the end of the suite, still holding the test database.
-- One test run uses a test database at a time. `tests/bootstrap.php` takes a MySQL lock on it, and a second run waits `TEST_DATABASE_LOCK_WAIT` seconds (600 by default) for the lock before it gives up. `TEST_DATABASE_LOCK_WAIT=0` makes it give up at once.
-- In a parallel run each process uses its own copy of the test database: the test database's name with `_test_<n>` added, such as `laravel_test_test_1`. Anything else tests share, such as another database, a folder or a configured path, must be per process too: name it with `ParallelTesting::token()`.
-- A test that runs past 120 seconds fails (`phpunit.xml`). That limit cannot stop a test blocked inside a MySQL call, so on CI a wait for a table lock ends after 120 seconds with an error.
-- Put your project's own Pest helper functions, custom expectations and classes in `tests/Support/*.php`. `tests/Pest.php` loads every file there. Keep `pest()` and `uses()` configuration in `tests/Pest.php`, with the rest of the suite's setup. Do not edit `tests/Pest.php` for helpers: the template's setup is in that file too, and changes to it conflict at template syncs.
-- The template's own helpers are in `tests/Support/Template/`, which belongs to the template. They load after yours, and each is declared only when no function of its name exists yet, so a function of yours with the same name, in `tests/Pest.php` or `tests/Support`, replaces the template's.
-- The page sweep (`tests/Browser/PageSweepTest.php`) opens the pages `projectSweptPages()` and `projectSweptGuestPages()` return, on a desktop and a phone: the first list signed in as a verified user, the second as a guest. A page fails when it answers with a status of 400 or more, does not mount the app, ends on another path, raises a JavaScript error or writes anything to the console. When `PAGE_SCREENSHOTS` is set, as `composer screenshots` sets it, the sweep also saves a screenshot of each page it opens.
-- The sweep has no page list of its own. The template's defaults, in `tests/Support/Template/browser.php`, list the starter kit's pages. A `projectSweptPages()` or `projectSweptGuestPages()` of yours in `tests/Support/*.php` replaces the default, so it must list the starter-kit pages the project keeps as well as its own. Either may return `[]`, and the sweep then skips that list, but not both. `tests/Feature/SweptPagesTest.php` checks that every listed path is a GET route, and names the lists to change when one is not.
-- The sweep opens every path on the test server's own host. It signs in as a user that `User::factory()` creates, with no role of its own. Some projects need more:
-    - Pages on another host, such as a tenant's subdomain: in `tests/Pest.php`, give `PageSweepTest.php` a `beforeEach` that sets the host with `pest()->browser()->withHost(...)`, and an `afterEach` that resets it.
-    - Pages behind a role: give the sweep's user that role there.
-
-    Configure it with `->in('Browser/PageSweepTest.php')`, so other tests keep their own setup. Never edit the sweep itself.
-
-## Architecture Rules
-
-- `tests/Unit/ArchTest.php` is the only architecture test, in `tests/` and in every module's `tests/`. Its failure message names the rule and the fix.
-- It runs Pest's `php`, `security` and `laravel` presets over every namespace Composer autoloads outside `vendor/` and the root `tests/`: `app/`, `database/factories/`, `database/seeders/` and every module's code.
-- A module lives in `app-modules/<module>/` and is installed as a Composer path repository. Its `composer.json` maps `Modules\<Module>\` to `src/`, `Modules\<Module>\Tests\` to `tests/`, `Modules\<Module>\Database\Factories\` to `database/factories/` and `Modules\<Module>\Database\Seeders\` to `database/seeders/`. A module in `app-modules/` that Composer has not installed, or has installed as a copy rather than a symlink, fails the test: no rule would see its code.
-- With modules, three more rules hold. Without `app-modules/` they are skipped.
-    - A module follows the Laravel conventions the `laravel` preset checks in `app/`: models in `Models`, controllers in `Http\Controllers` ending in `Controller`, and so on.
-    - The core uses nothing in a module, not even its `Contracts` or `Events`. It knows modules only through the manifest or registry they register.
-    - A module uses another module only through its public namespaces: `Modules\<Module>\Contracts\` (interfaces and data other modules may call or pass) and `Modules\<Module>\Events\` (domain events other modules may listen to). Everything else in a module, such as its `Models`, `Actions` and `Http`, is its own. There are no exceptions, bridge modules included.
-- Module test files have no namespace, like the root `tests/`, so no architecture rule checks them.
+- Stop a stuck test run only by the process group of the command you started: `kill -- -<pgid>`, with the group from `ps -o pgid= -p <pid>`, and only when it differs from your shell's (`ps -o pgid= -p $$`). Stopping processes by name, or only the PID of `composer`, also hits other projects' runs or leaves Pest holding the test database.
+- Parallel Pest gives each process its own test database. Anything else tests share, such as a folder or a configured path, must be per process: name it with `ParallelTesting::token()`.
+- Put the project's Pest helpers, custom expectations and classes in `tests/Support/*.php`, which `tests/Pest.php` loads. Keep `pest()` and `uses()` configuration in `tests/Pest.php`, and do not edit it for helpers.
+- The page sweep (`tests/Browser/PageSweepTest.php`) opens the pages `projectSweptPages()` (signed in) and `projectSweptGuestPages()` (guest) return. When the project adds, removes or moves a page, define or change these functions in `tests/Support/*.php`; they replace the template's defaults, so list the starter-kit pages the project keeps too.
+- For pages on another host or behind a role, give `PageSweepTest.php` a `beforeEach` (and an `afterEach` that resets it) in `tests/Pest.php` with `->in('Browser/PageSweepTest.php')`, setting the host with `pest()->browser()->withHost(...)` or the sweep user's role. Never edit the sweep itself.
 
 ## CI
 
-- After you push `main`, watch its CI run: find it with `gh run list --branch main --commit "$(git rev-parse HEAD)"`, which lists nothing until GitHub has created the run, then run `gh run watch <run-id> --exit-status`. When it fails, fix it before you merge or push anything else.
-- Before merging a branch into `develop`, open a pull request and wait for its CI run to pass. The exceptions are the quality-check skill's report commit, which changes only `docs/quality-checks/`, and the business-refactor skill's list commit, which changes only `docs/business-refactor/`.
+- CI runs only when `main` is pushed. After pushing `main`, find its run with `gh run list --branch main --commit "$(git rev-parse HEAD)"` (empty until GitHub creates it) and run `gh run watch <run-id> --exit-status`. When it fails, fix it before you merge or push anything else.
 
 ## Generated Files
 
-- `CLAUDE.md` is generated from this file and the Boost guidelines by `php artisan boost:update`. Edit `.ai/guidelines/project.md` and run the command; never edit it by hand.
-- A project installs no skills (see "Project Rules"). The template installs its vendor skills with the skills CLI: `DO_NOT_TRACK=1 npx skills add <source> --skill <name> --agent claude-code -y`. Commit `.claude/skills/<name>` and `skills-lock.json`. `tests/Unit/AgentGuidanceTest.php` checks that every skill in `skills-lock.json` is installed.
+- `php artisan boost:update` generates `CLAUDE.md` from this file and the Boost guidelines. Edit `.ai/guidelines/project.md` and run the command; never edit `CLAUDE.md` by hand.
+- The template installs its vendor skills with `DO_NOT_TRACK=1 npx skills add <source> --skill <name> --agent claude-code -y` and commits `.claude/skills/<name>` and `skills-lock.json`. `tests/Unit/AgentGuidanceTest.php` checks that every skill in `skills-lock.json` is installed.
 
 === foundation rules ===
 
@@ -307,13 +217,6 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 # Laravel Wayfinder
 
 Use Wayfinder to generate TypeScript functions for Laravel routes. Import from `@/actions/` (controllers) or `@/routes/` (named routes).
-
-=== pint/core rules ===
-
-# Laravel Pint Code Formatter
-
-- If you have modified any PHP files, you must run `vendor/bin/pint --dirty --format agent` before finalizing changes to ensure your code matches the project's expected style.
-- Do not run `vendor/bin/pint --test --format agent`, simply run `vendor/bin/pint --format agent` to fix any formatting issues.
 
 === pest/core rules ===
 

@@ -174,7 +174,7 @@ review first.]
 - <Dismissed entries: <n> skipped, <m> re-checked because their file changed
   after the dismissal.>
 - <In a project: the template's configuration was left out of every check
-  (<n> paths from `.ai/guidelines/project.md`), except the dependencies
+  (<n> paths from `.ai/template-files.md`), except the dependencies
   `composer.json` and `package.json` declare.>
 - <Tools: each one-off tool with its exact version, and how it ran.>
 ```

@@ -51,4 +51,18 @@ return [
         'exclude' => ['infer-conventions'],
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Excluded Guidelines
+    |--------------------------------------------------------------------------
+    |
+    | Pint runs in composer check and composer fix, and the Stop hook runs
+    | composer check, so Boost's pint/core guideline only repeats them.
+    |
+    */
+
+    'guidelines' => [
+        'exclude' => ['pint/core'],
+    ],
+
 ];

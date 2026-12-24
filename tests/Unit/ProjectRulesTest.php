@@ -162,7 +162,7 @@ test('has only the template\'s guideline files', function () {
 test('has only the template\'s own skills', function () {
     $root = dirname(__DIR__, 2);
 
-    $extra = projectRulesUnexpectedTopLevel("$root/.ai/skills", ['quality-check', 'ui-ux-design', 'template-sync', 'business-refactor']);
+    $extra = projectRulesUnexpectedTopLevel("$root/.ai/skills", ['quality-check', 'template-sync', 'business-refactor']);
 
     Assert::assertSame([], $extra, 'Remove from .ai/skills: '.implode(', ', $extra).'. A project keeps no skills of its own; raise the skill with the template.');
 });
@@ -388,6 +388,14 @@ test('keeps the tools that open a visible browser denied', function () {
     Assert::assertSame([], $missing, '.claude/settings.json lost these permissions.deny entries: '.implode(', ', $missing).'. They keep AI tools from opening a visible browser; a template sync puts them back.');
 });
 
+test('keeps killing processes by name denied', function () {
+    $settings = json_decode((string) file_get_contents(dirname(__DIR__, 2).'/.claude/settings.json'), true);
+
+    $missing = array_values(array_diff(['Bash(pkill *)', 'Bash(killall *)'], $settings['permissions']['deny'] ?? []));
+
+    Assert::assertSame([], $missing, '.claude/settings.json lost these permissions.deny entries: '.implode(', ', $missing).'. Stopping processes by name also stops other projects\' test runs; stop only your own command\'s process group. A template sync puts them back.');
+});
+
 test('keeps pint.json as the template writes it', function () {
     $root = dirname(__DIR__, 2);
 
@@ -401,10 +409,11 @@ test('keeps pint.json as the template writes it', function () {
 /**
  * What a project changed in phpstan.neon that loosens the template's setup.
  * The file is read as text, line by line, so any valid neon passes through.
+ * A project with app-modules/ must also list it under paths.
  *
  * @return list<string>
  */
-function projectRulesPhpstanProblems(string $neon): array
+function projectRulesPhpstanProblems(string $neon, bool $hasModules = false): array
 {
     $problems = [];
 
@@ -438,15 +447,19 @@ function projectRulesPhpstanProblems(string $neon): array
         }
     }
 
+    if ($hasModules && ! $hasListItem('app-modules/') && ! $hasListItem('app-modules')) {
+        $problems[] = 'paths must include app-modules/';
+    }
+
     return $problems;
 }
 
 test('does not loosen PHPStan', function () {
     $root = dirname(__DIR__, 2);
 
-    $problems = projectRulesPhpstanProblems((string) file_get_contents("$root/phpstan.neon"));
+    $problems = projectRulesPhpstanProblems((string) file_get_contents("$root/phpstan.neon"), is_dir("$root/app-modules"));
 
-    Assert::assertSame([], $problems, 'phpstan.neon loosens the template\'s setup ('.implode('; ', $problems).'). A project may only add to paths; silence a single line with an inline @phpstan-ignore and its reason, and raise any other change with the template.');
+    Assert::assertSame([], $problems, 'phpstan.neon loosens the template\'s setup ('.implode('; ', $problems).'). A project may only add to paths; silence a single line with an inline @phpstan-ignore and its reason, and raise any other change with the template. With app-modules/, add "- app-modules/" under paths.');
 });
 
 test('lists only allowed skills in boost.json', function () {
@@ -470,13 +483,13 @@ test('lists only allowed skills in boost.json', function () {
 
     $provided = json_decode($process->getOutput(), true);
 
-    $extra = array_values(array_diff($listed, $provided, ['ui-ux-design', 'quality-check', 'template-sync', 'business-refactor']));
+    $extra = array_values(array_diff($listed, $provided, ['quality-check', 'template-sync', 'business-refactor']));
 
     Assert::assertSame([], $extra, 'Remove from the skills of boost.json: '.implode(', ', $extra).'. A project adds no skill of its own, and Boost lists only the skills of the packages it has; raise the skill with the template.');
 });
 
-test('finds what loosens phpstan.neon', function (string $neon, array $expected) {
-    expect(projectRulesPhpstanProblems($neon))->toBe($expected);
+test('finds what loosens phpstan.neon', function (string $neon, bool $hasModules, array $expected) {
+    expect(projectRulesPhpstanProblems($neon, $hasModules))->toBe($expected);
 })->with(function () {
     $template = file_get_contents(dirname(__DIR__, 2).'/phpstan.neon');
     $valid = "includes:\n\t- vendor/larastan/larastan/extension.neon\n\t- vendor/nesbot/carbon/extension.neon\n\n"
@@ -484,13 +497,17 @@ test('finds what loosens phpstan.neon', function (string $neon, array $expected)
         ."\t\t- app/\n\t\t- bootstrap/app.php\n\t\t- config/\n\t\t- database/\n\t\t- routes/\n\t\t- extra/\n\tlevel: max\n";
 
     return [
-        'the template\'s own file' => [$template, []],
-        'percent, @, tabs, level max, extra path' => [$valid, []],
-        'lower level' => [str_replace('level: 7', 'level: 6', $template), ['level must stay at 7 or higher']],
-        'ignoreErrors' => ["$template\n    ignoreErrors:\n        - '#x#'\n", ['remove parameters.ignoreErrors']],
-        'excludePaths' => ["$template\n    excludePaths:\n        - app/\n", ['remove parameters.excludePaths']],
-        'baseline include' => ["$template\nincludes:\n    - phpstan-baseline.neon\n", ['remove the baseline include']],
-        'missing include' => [str_replace('    - vendor/nesbot/carbon/extension.neon', '', $template), ['includes must keep vendor/nesbot/carbon/extension.neon']],
-        'missing path' => [str_replace('        - routes/', '', $template), ['paths must keep routes/']],
+        'the template\'s own file' => [$template, false, []],
+        'percent, @, tabs, level max, extra path' => [$valid, false, []],
+        'lower level' => [str_replace('level: 7', 'level: 6', $template), false, ['level must stay at 7 or higher']],
+        'ignoreErrors' => ["$template\n    ignoreErrors:\n        - '#x#'\n", false, ['remove parameters.ignoreErrors']],
+        'excludePaths' => ["$template\n    excludePaths:\n        - app/\n", false, ['remove parameters.excludePaths']],
+        'baseline include' => ["$template\nincludes:\n    - phpstan-baseline.neon\n", false, ['remove the baseline include']],
+        'missing include' => [str_replace('    - vendor/nesbot/carbon/extension.neon', '', $template), false, ['includes must keep vendor/nesbot/carbon/extension.neon']],
+        'missing path' => [str_replace('        - routes/', '', $template), false, ['paths must keep routes/']],
+        'modules, path missing' => [$template, true, ['paths must include app-modules/']],
+        'modules, path listed' => [str_replace("        - routes/\n", "        - routes/\n        - app-modules/\n", $template), true, []],
+        'modules, path without slash, quoted' => [str_replace("        - routes/\n", "        - routes/\n        - 'app-modules'\n", $template), true, []],
+        'no modules' => [$template, false, []],
     ];
 });

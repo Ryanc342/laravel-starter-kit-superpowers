@@ -48,7 +48,9 @@
       "Bash(npx playwright show-report *)",
       "Bash(npx playwright show-trace *)",
       "Bash(* --headed*)",
-      "Bash(* --debug*)"
+      "Bash(* --debug*)",
+      "Bash(pkill *)",
+      "Bash(killall *)"
     ]
   }
 }
